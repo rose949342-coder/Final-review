@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>复习屿 · 临时试用</title>
+  <link rel="icon" type="image/svg+xml" href="/src/assets/isle.svg?inline">
+  <style>
+    #trial {margin-left:auto;width:fit-content;max-width:calc(100% - 12px);padding:8px 14px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;background:#e1eee7;color:#163932;font-size:13px}
+    #trial a,#trial button{color:#165a50;font:inherit;font-weight:600;text-decoration:underline}
+    #trial-exit{font-weight:600}
+  </style>
+</head>
+<body>
+  <aside id="trial"><b>临时试用</b>刷新即清空，模型调用正常计费。<button id="trial-model" disabled>本次启用已配模型</button><a id="trial-exit" href="/#/home">退出试用</a></aside>
+  <header id="top"></header>
+  <main id="main" tabindex="-1">正在准备内存题库…</main>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="messages" aria-live="polite" role="status"></div>
+  <input id="package-file" type="file" accept=".json" hidden>
+  <script type="module">
+    import {inTrial,local} from '/src/lib/store.js'
+    import {settings,ready} from '/src/lib/model.js'
+    if(!inTrial)throw Error('请通过本地开发服务打开试用页。')
+    const btn=document.querySelector('#trial-model')
+    const cfg=settings()
+    if(ready({...cfg,enabled:true})&&cfg.binding){
+      btn.disabled=false
+      btn.textContent='本次启用 '+cfg.model
+      btn.onclick=()=>{
+        const current=settings()
+        if(current.binding!==cfg.binding||current.profile!==cfg.profile) {
+          btn.textContent='配置已变化，请刷新后重新试用'
+          btn.disabled=true
+          return
+        }
+        local.set('trial-model',current.enabled?null:cfg.binding)
+        btn.textContent=current.enabled?'本次启用 '+cfg.model:'本次已启用 '+cfg.model+' · 停用'
+      }
+    }else btn.textContent='本标签页没有可用的模型'
+    // 退出后即使浏览器尝试从前进后退缓存恢复，也不能重现上次的试题。
+    window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+    await import('/src/main.js')
+  </script>
+</body>
+</html>

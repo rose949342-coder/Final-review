@@ -1,0 +1,47 @@
+{
+  "name": "review-isle",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "preview": "vite preview --host 127.0.0.1",
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/check.mjs",
+    "csv": "node scripts/csv.mjs",
+    "test:model": "node tests/model.mjs",
+    "test:upgrade": "node tests/upgrade.mjs",
+    "test:review": "node tests/review.mjs",
+    "test:courses": "node tests/courses.mjs",
+    "test:replace": "node tests/replacement.mjs",
+    "test:pack": "node tests/pack.mjs",
+    "test:second": "node tests/second-paper.mjs",
+    "test:docs": "node tests/documents.mjs",
+    "test:guide": "node tests/guide.mjs",
+    "test:cover": "node tests/cover.mjs",
+    "test:intro": "node tests/intro.mjs",
+    "test:long": "node tests/long-lists.mjs",
+    "bench": "node scripts/benchmark.mjs",
+    "guide": "node scripts/guide.mjs",
+    "release": "node scripts/release.mjs",
+    "record": "node scripts/record.mjs && node scripts/encode.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "dexie": "4.4.7",
+    "jszip": "3.10.2",
+    "lucide": "1.8.0",
+    "mammoth": "1.13.1",
+    "papaparse": "5.7.1",
+    "pdfjs-dist": "4.10.38"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.4",
+    "playwright-core": "1.63.0",
+    "vite": "7.3.7"
+  }
+}

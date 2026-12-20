@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.csv -text whitespace=cr-at-eol
+*.mp4 binary
+*.woff binary
+*.webp binary
+*.jpg binary
+*.zip binary
+src/assets/OFL.txt -text whitespace=cr-at-eol,-blank-at-eof
+delivery/*.html -text -diff linguist-generated

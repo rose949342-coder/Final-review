@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.verify/
+.env*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
+private/
+
+# Only publish the application, guide, video, empty template and linked downloads.
+delivery/*
+!delivery/复习屿.html
+!delivery/交付说明.html
+!delivery/操作演示.mp4
+!delivery/复习屿-静态站点.zip
+!delivery/复习屿-源码.zip
+!delivery/教研模板/
+delivery/教研模板/*
+!delivery/教研模板/题库空表.csv
+*.pem
+*.key
+*.pfx
