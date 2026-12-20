@@ -4,7 +4,7 @@ import seed from './shape.mjs'
 import {emptyCourse} from '../src/lib/courses.js'
 import {reportInput,validReportNumbers} from '../src/lib/insight-data.js'
 import {readPackage,validateContent} from '../src/lib/validate.js'
-import {progress,profile,indexContent,createSession,finish,filterQuestions,addDays,isCorrect,weekStart,studyWeek,updateProgress,dateKey} from '../src/lib/study.js'
+import {progress,profile,indexContent,createSession,finish,filterQuestions,addDays,isCorrect,weekStart,studyWeek,updateProgress,dateKey,retryIds} from '../src/lib/study.js'
 import {generatePlan,totalMinutes,recommendTemplate,completion} from '../src/lib/planner.js'
 import {analyze} from '../src/lib/analyze.js'
 
@@ -217,4 +217,35 @@ test('排期区分待验证和答错，恢复旧备份保留原任务与打卡',
     const snapshot={kind:'review.snapshot',version:1,content,sessions:[measured],plan,materials:[],cache:[]}
     assert.deepEqual(readPackage(JSON.parse(JSON.stringify(snapshot))).plan,plan)
   }
+})
+
+test('手动移出不改变成绩，备份还原后仍移出，再答错重新收录',()=>{
+  const q=content.questions[0]
+  const wrong=i=>{
+    const session=createSession({ids:[q.id],title:'重练'},now+i)
+    session.answers[0]={value:[(q.answer[0]+1)%4]}
+    return finish(session,now+i)
+  }
+  const sessions=[wrong(1),wrong(2)]
+  sessions[1].answers[0].dismissed=true
+  const backup=readPackage({kind:'review.snapshot',version:1,content,sessions,materials:[],cache:[]})
+  const before=progress(index,backup.sessions)
+  assert.equal(before.allMistakes.length,0)
+  assert.equal(before.events.length,2)
+  assert.equal(before.correct,0)
+  const next=wrong(3)
+  const all=[...backup.sessions,next]
+  const {stats}=updateProgress(index,before,null,next,all)
+  assert.equal(stats.wrong[0].missed,1)
+  assert.deepEqual(stats,progress(index,all))
+})
+test('重练不超过 20 题，不重复，不重排原题列表',()=>{
+  const ids=content.questions.map(q=>q.id)
+  const original=ids.slice()
+  assert.deepEqual(retryIds(ids.slice(0,8)),ids.slice(0,8))
+  const batch=retryIds(ids)
+  assert.equal(batch.length,20)
+  assert.equal(new Set(batch).size,20)
+  assert.ok(batch.every(id=>ids.includes(id)))
+  assert.deepEqual(ids,original)
 })

@@ -2,7 +2,7 @@ import {pages} from '../lib/pages.js'
 import {availablePapers,looseQuestions,priorities} from '../lib/courses.js'
 import {settings,ready} from '../lib/model.js'
 import { state, local } from '../lib/store.js'
-import { types, difficulties, filterQuestions, result, answerText, isCorrect, dateKey, ratio } from '../lib/study.js'
+import { types, difficulties, filterQuestions, result, answerText, isCorrect, dateKey, ratio, retryLimit } from '../lib/study.js'
 import { h,icon,heading,panelTitle,moreLink,studyTools,subjectButton,modal,empty,badge,timeText,selectOptions,qTags,bar } from '../lib/ui.js'
 import { chapterList,recent } from './home.js'
 import { selfStudyPanel } from './self-study.js'
@@ -173,8 +173,12 @@ export function mistakesPage(section='open',topic='') {
   const archived=section==='mastered'
   const used=new Set(stats.allMistakes.map(m=>index.q.get(m.id).topicId))
   const options=index.topics.filter(t=>used.has(t.id)).map(t=>[t.id,t.name])
-  return heading('错题本','按知识点归类。连续答对两次后，错题移入「已掌握」。',`<div class="study-tools">${list.length?
-    `<button data-act="wrong-all" class="btn primary">${icon('RefreshCw',17)}${topic?'重练本考点':'全部重练'}（${list.length}）</button>`:''}${subjectButton()}</div>`)+
+  if(topic&&!used.has(topic)&&index.byTopic.has(topic))options.push([topic,index.byTopic.get(topic).name])
+  const count=new Set(list.map(m=>index.q.get(m.id).topicId)).size
+  const scope=topic?'重练本考点':'重练全部错题'
+  const batch=list.length?`<button data-act="wrong-all" class="btn primary">${icon('RefreshCw',17)}${scope}（${list.length>retryLimit?'随机 '+retryLimit+' 题':list.length}）</button>`:''
+  const summary=list.length?`当前共 ${list.length} 道错题，涉及 ${count} 个知识点。`:''
+  return heading('错题本',summary+'连续答对两次后，错题移入「已掌握」。',`<div class="study-tools">${batch}${subjectButton()}</div>`)+
     `<section class="panel mistake-book">
     <div class="book-tools row"><div class="tabs">${[['open','待复习',stats.wrong.length],['due','今日到期',mistakeList('due').length],['mastered','已掌握',stats.archived.length]].map(([key,label,n])=>
       `<a class="${section===key?'active':''}" href="#/mistakes/${key}${topic?'/'+h(topic):''}">${label} ${n}</a>`).join('')}</div>
@@ -183,6 +187,7 @@ export function mistakesPage(section='open',topic='') {
       archived?'同一道错题连续答对两次，就会出现在这里。':'在练习和测评中答错的题会自动收录，首次订正后次日再复习。',
       '<a href="#/practice" class="btn soft">去练习</a>'):
       mistakeRows(list,archived)}
+    ${batch?'<div class="mistake-batch">'+batch+'</div>':''}
     </section>`
 }
 export function mistakeRows(list,archived,page=0) {
@@ -200,22 +205,27 @@ export function mistakeRows(list,archived,page=0) {
     for(const m of rows) {
       const q=index.q.get(m.id), t=index.byTopic.get(q.topicId)
       if(last!==t.id) {
-        if(last)html+='</section>'
+        if(last)html+='</div></section>'
         last=t.id
         html+=`<section class="mistake-group" data-topic="${t.id}"><div class="group-title">
-          <div><h2>${h(t.name)}</h2><small>${h(t.chapterName)} · 共 ${groups.get(t.id).length} 道错题</small></div>
+          <h2><button class="mistake-toggle" data-act="toggle-mistakes" aria-expanded="true" aria-controls="mistakes-${t.id}">
+            ${icon('ChevronDown',17)}<span>${h(t.name)}<small>${h(t.chapterName)} · 共 ${groups.get(t.id).length} 道错题</small></span>
+          </button></h2>
           <button type="button" data-act="explain-topic" data-key="${t.id}" class="btn soft sm">${icon('BookOpen',16)}知识点解析</button>
-        </div>`
+        </div><div class="mistake-items" id="mistakes-${t.id}">`
       }
+      const chars=Array.from(q.stem)
+      const short=chars.length>60?chars.slice(0,60).join('')+'…':q.stem
       html+=`<article class="mistake"><div class="row">${qTags(q,t)}${badge(archived?'已掌握':m.streak?'已答对 1 次':'待订正',archived?'green':m.streak?'blue':'red')}</div>
-        <h3 class="pre">${h(q.stem)}</h3>
+        <h3 class="pre">${h(short)}</h3>
         <div class="row"><small>错 ${m.missed} 次　上次答错于 ${timeText(m.wrong.at)}${!archived&&m.next>today?'　下次复习 '+m.next:''}</small>
-        <button class="mini-btn" data-act="wrong-one" data-key="${m.id}">重练</button></div>
-        <details class="wrong-detail" data-id="${m.id}"><summary>查看上次答案与解题过程${ready(config)?'<small>展开时调用模型</small>':''}</summary>${reviewDetail(q,m.wrong.value)}
+        <div class="actions"><button class="mini-btn" data-act="wrong-one" data-key="${m.id}">练这题</button>
+        <button class="btn plain sm" data-act="dismiss-mistake" data-key="${m.id}">移出</button></div></div>
+        <details class="wrong-detail" data-id="${m.id}"><summary>查看上次答案与解题过程${ready(config)?'<small>展开时调用模型</small>':''}</summary>${short===q.stem?'':'<p class="pre">'+h(q.stem)+'</p>'}${reviewDetail(q,m.wrong.value)}
           <div class="solution" aria-live="polite"></div></details>
       </article>`
     }
-    return html+(last?'</section>':'')
+    return html+(last?'</div></section>':'')
   })
 }
 export function reviewDetail(q,value) {

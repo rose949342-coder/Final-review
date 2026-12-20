@@ -4,7 +4,7 @@ import './desk.css'
 import './tour.css'
 import './courses.css'
 import {coverPage,attachCover,attachPrint} from './views/cover.js'
-import {init,state,switchSubject,getSession,getMaterial,savePlan,setTaskDone,local,syncStoredProgress} from './lib/store.js'
+import {init,state,switchSubject,getSession,getMaterial,dismissMistake,savePlan,setTaskDone,local,syncStoredProgress} from './lib/store.js'
 import {header,nav,toast,empty,icon,go,closeModal,confirmAction,h} from './lib/ui.js'
 import {result} from './lib/study.js'
 import {generatePlan} from './lib/planner.js'
@@ -88,6 +88,11 @@ function route() {
     const safe=parts.every(p=>/^[\w-]{1,100}$/.test(p))
     page=safe?parts[0]||(local.get('skip-cover',false)?'home':'cover'):'invalid'
     args=safe?parts.slice(1):[]
+    if(page==='wrong-book') {
+      const topic=new URLSearchParams(location.hash.split('?')[1]).get('topicId')
+      page='mistakes'
+      args=state.index.byTopic.has(topic)?['open',topic]:[]
+    }
     if(page==='library') {page='practice';args=['import']}
     const importer=['practice','exam'].includes(page)&&['import','materials'].includes(args[0])
     const pane=args[0]==='materials'?'list':'file'
@@ -172,6 +177,26 @@ document.addEventListener('click',event=>{
       case 'request-paper': requestPastPaper();break
       case 'new-profile': newProfile();break
       case 'remove-profile': deleteProfile();break
+      case 'toggle-mistakes': {
+        const expanded=btn.getAttribute('aria-expanded')!=='true'
+        btn.setAttribute('aria-expanded',String(expanded))
+        btn.closest('.mistake-group').querySelector('.mistake-items').hidden=!expanded
+        break
+      }
+      case 'dismiss-mistake': {
+        const sheet=Number($('.mistake-book [name="sheet"]')?.defaultValue||1)
+        const label=btn.closest('.mistake').querySelector('h3').textContent
+        confirmAction('移出错题本？','「'+label+'」将从错题本移出，原答题记录和成绩保留。下次答错会重新收录。',async()=>{
+          await dismissMistake(key)
+          if(page==='mistakes'){
+            paint(false)
+            const control=$('.mistake-book .page-controls')
+            if(sheet>1&&control)turnPage(control,sheet-1)
+          }
+          toast('已移出错题本')
+        },'确认移出',true)
+        break
+      }
       case 'toggle-chapter': {
         const expanding=btn.getAttribute('aria-expanded')==='false'
         btn.setAttribute('aria-expanded',String(expanding))
