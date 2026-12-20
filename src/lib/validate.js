@@ -1,5 +1,7 @@
 // 只取约定字段。学习备份不能改动浏览器里的模型地址和凭据。
 import { types, indexContent, normalize, addDays, dateKey } from './study.js'
+import {manyChoices,needsModel,textEntry,usableCard} from './items.js'
+import {parseVerdict} from './grading.js'
 import { generatePlan } from './planner.js'
 
 function ensure(ok,message) {
@@ -78,15 +80,25 @@ export function validateContent(input) {
     return {topicId:q.topicId,year:q.year==null?null:number(q.year,1900,2200,p+'年份'),
       difficulty:number(q.difficulty,1,3,p+'难度'), type, stem:str(q.stem,p+'题干',15000),
       options,answer,explanation:str(q.explanation,p+'解析',15000,workspace),
-      ...(workspace&&q.answerSource==='model'?{answerSource:'model'}:{})}
+      ...(workspace&&q.answerSource==='model'?{answerSource:'model'}:{}),
+      ...(workspace&&q.previousType?{previousType:allowed(q.previousType,['choice','single','multiple','boolean','blank','written'],p+'原题型')}:{})}
   })
   const cards=workspace&&input.cards?collection(input.cards,0,10000,'自测题',(q,p)=>{
     ensure(topicIds.has(q.topicId),p+' 引用了不存在的知识点。')
     return {topicId:q.topicId,number:number(q.number,0,99999,p+'原题号'),type:str(q.type,p+'原题型',80),
       stem:str(q.stem,p+'题干',15000),options:list(q.options,0,10,p+'选项').map(o=>str(o,p+'选项',3000)),
-      reference:str(q.reference,p+'参考',15000,true),explanation:str(q.explanation,p+'解析',15000,true),note:str(q.note,p+'提示',500,true)}
+      reference:str(q.reference,p+'参考',15000,true),explanation:str(q.explanation,p+'解析',15000,true),note:str(q.note,p+'提示',500,true),
+      ...(q.difficulty!=null?{difficulty:number(q.difficulty,1,3,p+'难度'),year:q.year==null?null:number(q.year,1900,2200,p+'年份')}:{}),
+      ...(q.upgraded===true?{upgraded:true}:{})}
   }):[]
-  const ids=new Set(questions.map(q=>q.id))
+  const all=unique([...questions,...cards].map(q=>q.id),'原题 ID')
+  const ids=new Set([...questions,...cards.filter(usableCard)].map(q=>q.id))
+  let questionOrder
+  if(workspace&&input.questionOrder) {
+    const known=new Set(all)
+    questionOrder=unique(list(input.questionOrder,all.length,all.length,'原题顺序'),'原题顺序')
+    for(const key of questionOrder)ensure(known.has(key),'原题顺序中存在未知题目。')
+  }
   const covered=new Set(questions.map(q=>q.topicId))
   if(!workspace)for (const item of topicIds) ensure(covered.has(item),`知识点 ${item} 暂无配套题目。`)
   const papers=collection(input.papers,workspace?0:1,workspace?500:20,'诊断卷',(v,p)=>{
@@ -101,7 +113,7 @@ export function validateContent(input) {
   const samples=collection(input.samples,0,20,'配套资料',validatePages)
   return {kind:'review.content',version:1,id:id(input.id,'内容包'),example:false,
     ...(workspace?{workspace:true}:{}),subject:str(input.subject,'主学科',50),previewSubject:workspace?'':str(input.previewSubject,'预留学科',50),
-    chapters,questions,papers,templates,samples,...(cards.length?{cards}:{})}
+    chapters,questions,papers,templates,samples,...(cards.length?{cards}:{}),...(questionOrder?{questionOrder}:{})}
 }
 
 function validateSession(s,p,index) {
@@ -115,14 +127,20 @@ function validateSession(s,p,index) {
     const q=index.q.get(ids[i])
     ensure(q,p+' 题目已失效。')
     if (a===null) return null
-    const value=unique(list(a?.value,1,q.type==='multiple'?q.options.length:1,p+'回答').map(v=>
-      q.type==='blank'?str(v,p+'填空',500):number(v,0,q.options.length-1,p+'选项')
+    // 原文未标明单多选时，补答案前的草稿可能选了多项，保留这些原始选择。
+    const oldValues=q.previousType==='choice'&&a?.value?.length>1||q.previousType==='written'&&textEntry(q)
+    const variant=q.previousType&&(a?.verdict||oldValues)?{...q,type:q.previousType}:q
+    const value=unique(list(a?.value,1,manyChoices(variant)?q.options.length:1,p+'回答').map(v=>
+      textEntry(variant)?str(v,p+'作答',variant.type==='written'?15000:500):number(v,0,q.options.length-1,p+'选项')
     ),p+'回答')
     const gradedAt=a.gradedAt==null ? null : time(a.gradedAt,p+'判分时间')
     ensure((!ended||gradedAt)&&(kind!=='exam'||ended||!gradedAt),p+' 的判分状态冲突。')
-    return {value,gradedAt}
+    const verdict=a.verdict==null?null:parseVerdict(variant,value,a.verdict)
+    if(a.verdict!=null)ensure(verdict&&(needsModel(q)||q.previousType||q.upgraded),p+' 模型评分无效。')
+    if(gradedAt&&needsModel(q))ensure(verdict,p+' 缺少模型评分。')
+    return {value,gradedAt,...(verdict?{verdict}:{})}
   })
-  return {kind,ids,answers,title:str(s.title,p+'标题',400),paperId:kind==='exam'?s.paperId:null,
+  return {kind,ids,answers,...(kind==='practice'&&s.selfStudy===true?{selfStudy:true}:{}),title:str(s.title,p+'标题',400),paperId:kind==='exam'?s.paperId:null,
     from:s.from==null?null:str(s.from,p+'来源',200),index:number(s.index,0,ids.length-1,p+'题号'),
     marks:unique(list(s.marks,0,ids.length,p+'标记').map(n=>number(n,0,ids.length-1,p+'标记')),p+'标记'),
     createdAt:time(s.createdAt,p+'时间'),updatedAt:time(s.updatedAt,p+'时间'),finishedAt:ended,

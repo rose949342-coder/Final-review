@@ -1,0 +1,77 @@
+/* 正文留出纸页边距，章内目录与题号都放在同一侧。 */
+.reading-layout {grid-template-columns:minmax(0,1fr) clamp(232px,25%,288px);align-items:start;gap:clamp(22px,3vw,44px)}
+.open-lesson {position:relative;padding:clamp(24px,3.6vw,54px);overflow-wrap:anywhere}
+.open-lesson::before {content:"";position:absolute;right:7%;top:-1px;width:19px;height:30px;background:var(--seal);clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
+.open-lesson header {border-bottom:1px solid var(--border);padding:0 32px 22px 0;margin-bottom:22px}
+.open-lesson header span {display:block;font-size:14px;color:var(--muted)}
+.open-lesson h1 {font-family:var(--song);font-size:clamp(27px,2.6vw,37px);line-height:1.42;margin-top:10px}
+.open-lesson .lesson-steps>div {margin:24px 0;gap:clamp(12px,1.65vw,25px)}
+.open-lesson .lesson-steps span {font-size:21px;line-height:1.58;font-style:italic}
+.open-lesson .lesson-steps p {font-size:17px;line-height:1.98;letter-spacing:.015em;min-width:0}
+.open-lesson .explanation-refs {border-block-start:1px dashed var(--border);margin-top:28px;padding-top:18px}
+.open-lesson .explanation-refs summary {font-size:15px}
+.open-lesson .explanation-refs p {font-size:15px;line-height:1.9}
+.open-lesson .teach-off {flex-wrap:wrap}
+.reading-index {position:sticky;top:32px;min-width:0}
+.reading-index h2 {font:700 19px/1.55 var(--song);margin-bottom:14px}
+.reading-actions .btn {margin-top:10px;white-space:normal;text-align:center}
+.reading-catalog {border-top:1px solid var(--border);margin-top:27px;padding-top:23px;max-height:calc(100svh - 285px);overflow:auto}
+.reading-catalog a {display:flex;align-items:baseline;padding:12px 10px;gap:12px;color:var(--copy);border-left:2px solid transparent;overflow-wrap:anywhere}
+.reading-catalog a span {font:italic 16px var(--type);color:var(--muted)}
+.reading-catalog a[aria-current] {background:var(--ice);border-color:var(--accent);color:var(--accent);font-weight:600}
+.reading-catalog a:hover {color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+.scoring-filter {display:grid;align-items:end;gap:16px;grid-template-columns:minmax(160px,.86fr) minmax(0,1fr)}
+.scoring-filter p {line-height:1.75}
+.study-picker {display:grid;grid-template-columns:1fr;gap:8px;margin:15px 0 2px}
+.study-picker select {width:100%;min-width:0}
+.question-meta {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.question-meta .tags {min-width:0;flex-wrap:wrap}
+.question-meta .link {font-size:14px}
+.question .clear-choice {margin-top:10px;font-size:14px}
+.write-answer {margin:20px 0}
+.write-answer textarea {resize:vertical;width:100%;min-height:178px;font-size:16px;line-height:2;padding:12px 16px;background:repeating-linear-gradient(to bottom,transparent 0 31px,var(--rule) 31px 32px) 0 12px/100% 32px var(--sheet)}
+.write-answer textarea:read-only {color:var(--copy);background-color:var(--soft)}
+.question .context-options {padding-left:24px;line-height:1.85}
+.model-grading,.score-source {display:flex;align-items:baseline;gap:9px;margin:16px 0;padding:12px 16px;background:var(--sand);color:#714619;font-size:14px;line-height:1.8;border-radius:5px;overflow-wrap:anywhere}
+.model-grading .ico,.score-source .ico {flex:none;align-self:flex-start;margin-top:4px}
+.score-source {margin:15px 0 0}
+.grading-copy,.paper-grading,.paper .grading-copy {margin:12px 0;color:#7d4e22;line-height:1.75;font-size:14px}
+.paper-grading {border-top:1px dashed var(--border);padding-top:12px}
+.original-reference {margin:12px 0;font-size:14px;color:var(--accent);overflow-wrap:anywhere}
+.original-reference p {color:var(--ink);margin:8px 0;line-height:1.8}
+.card-reading {padding-top:16px;border-top:1px solid var(--line)}
+.card-reading>small {margin-left:0}
+.feedback p,.review-detail .pre,.card-reading,.explanation-refs,.quiz-notice,.option>span:nth-child(2) {overflow-wrap:anywhere;min-width:0}
+.review-detail .actions {flex-wrap:wrap}
+.review-question>.link {margin-right:18px}
+.quiz-notice {margin:0 0 20px;border-left:3px solid var(--accent);scroll-margin-top:18px}
+.quiz-notice p {margin:10px 0 16px;line-height:1.8}
+.quiz-notice .actions {justify-content:flex-end;flex-wrap:wrap}
+.quiz-notice:has(.pause-time) {text-align:center;padding:56px 20px}
+.quiz-layout[inert] {opacity:.58}
+@media(max-width:960px){
+  .reading-layout {grid-template-columns:minmax(0,1fr) 220px;gap:20px}
+  .open-lesson .lesson-steps p {font-size:16px}
+  .scoring-filter {grid-template-columns:minmax(0,1fr);gap:6px}
+}
+@media(max-width:760px){
+  .reading-layout {grid-template-columns:minmax(0,1fr)}
+  .reading-index {position:static}
+  .reading-catalog {max-height:none}
+  .open-lesson {padding:24px 19px}
+  .open-lesson header {padding-bottom:16px;margin-bottom:16px}
+  .open-lesson .lesson-steps>div {margin:18px 0;gap:12px}
+  .open-lesson .lesson-steps span {font-size:18px}
+  .open-lesson .lesson-head {flex-wrap:wrap;gap:4px}
+  .model-grading,.score-source {padding:10px 12px;font-size:13px}
+  .question-actions {flex-wrap:wrap;gap:10px}
+  .question-actions .actions {flex-wrap:wrap;gap:8px;flex:1 1 auto}
+  .quiz-notice .actions {justify-content:flex-start}
+}
+@media(max-width:460px){
+  .question-actions:has([data-act=grade]) {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .question-actions:has([data-act=grade]) .actions {display:contents}
+  .question-actions [data-act=grade] {grid-column:1/-1;grid-row:1}
+  .open-lesson .lesson-head small {text-align:left}
+  .open-lesson .lesson-steps p {font-size:15px}
+}

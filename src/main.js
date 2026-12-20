@@ -3,20 +3,21 @@ import './cover.css'
 import './desk.css'
 import './tour.css'
 import './courses.css'
+import './reading.css'
 import {coverPage,attachCover,attachPrint} from './views/cover.js'
 import {init,state,switchSubject,getSession,getMaterial,savePlan,setTaskDone,local,syncStoredProgress} from './lib/store.js'
 import {header,nav,toast,empty,icon,go,closeModal,confirmAction,h} from './lib/ui.js'
 import {result} from './lib/study.js'
 import {generatePlan} from './lib/planner.js'
-import {openQuiz,leaveQuiz,quizHidden,resumeClock,quizKey,inputBlank,quizAction,revealQuestion,turnAnswers,beginChoice,startFiltered} from './lib/runner.js'
+import {openQuiz,leaveQuiz,quizHidden,resumeClock,quizKey,inputBlank,quizAction,cancelMarking,revealQuestion,turnAnswers,beginChoice,startFiltered} from './lib/runner.js'
 import {homePage,chooseSubject,weekSummary} from './views/home.js'
 import {practicePage,filterInfo,examPage,needsPaper,requestPastPaper,mistakesPage,historyPage,historyRows,mistakeList,mistakeRows} from './views/practice.js'
 import {reportPage,reviewRows,attachChapterDetails} from './views/report.js'
 import {planPage,planValues,previewPlan} from './views/plan.js'
 import {openImport,releaseImport,reviewAction,materialPage,sourceDialog,deleteDocument,loadDocument,cancelParse,inputMode} from './views/library.js'
 import {settingsPage,updateUsage,importData,exportData,resetData,forgetKey,testModel,stopTest,saveConfig,changeProfile,newProfile,deleteProfile} from './views/settings.js'
-import {explainTopic,explainWrong,stopTeaching,regenerate} from './views/teaching.js'
-import {openCards} from './views/self-study.js'
+import {topicPage,explainTopic,explainCard,explainWrong,stopTeaching,regenerate} from './views/teaching.js'
+import {updatePicker} from './views/self-study.js'
 import {clearInsight,mountInsight,getSuggestion} from './views/insight.js'
 
 const $=selector=>document.querySelector(selector)
@@ -36,12 +37,15 @@ function paint(resetScroll=true) {
   clearInsight()
   stopTeaching()
   let content,active=page
-  if (page==='quiz'||page==='report') {
+  if (page==='quiz'||page==='self'||page==='report') {
     const session=getSession(args[0])
     if(session) {
       active=session.kind==='exam'?'exam':session.kind==='wrong'?'mistakes':'practice'
       content=session.finishedAt?reportPage(session):openQuiz(session)
     }
+  } else if (page==='topic') {
+    content=topicPage(...args)
+    active=args[1]==='mistakes'?'mistakes':'practice'
   } else if (page==='material') {
     const m=getMaterial(args[0])
     if(m) content=materialPage(m,args[1])
@@ -54,12 +58,13 @@ function paint(resetScroll=true) {
   if (!content) content=empty('CircleAlert','没有找到这条记录','数据可能已删除或随导入被替换。','<a class="btn primary" href="#/home">返回首页</a>')
   $('#top').innerHTML=active==='cover'?'':header(active)
   main.innerHTML=content
-  const title=({history:'学习记录',quiz:'答题',report:'学习报告',settings:'设置',material:'考察重点'})[page]||nav.find(n=>n[0]===active)?.[1]
+  const title=({history:'学习记录',quiz:'答题',self:'原题自测',topic:'知识点解析',report:'学习报告',settings:'设置',material:'考察重点'})[page]||nav.find(n=>n[0]===active)?.[1]
   document.title='复习屿'+(title?' · '+title:'')
   $('body').dataset.page=page
   if(page==='cover')disposeArtwork=attachCover()
   if(page==='home')disposeArtwork=attachPrint()
-  if(page==='quiz')revealQuestion()
+  if(page==='quiz'||page==='self')revealQuestion()
+  if(page==='topic')explainTopic(args[0])?.catch(reportError)
   if($('#filters')) filterInfo($('#filters'))
   if($('.mastery')) attachChapterDetails($('.mastery'))
   if($('#plan-form')) previewPlan($('#plan-form'))
@@ -105,8 +110,8 @@ function route() {
   })
 }
 
-const launchActions=['quick','topic','chapter','start-exam','skip-paper','wrong-one','wrong-all','retry','redo-wrong']
-const quizActions=['answer','grade','jump','mark','finish','card','pause','find-open','find-mark']
+const launchActions=['study-cards','quick','topic','chapter','start-exam','skip-paper','wrong-one','wrong-all','retry','redo-wrong']
+const quizActions=['confirm-finish','dismiss-quiz','retry-grade','answer','clear-choice','grade','jump','mark','finish','card','pause','find-open','find-mark']
 function reviews(filter,num) {
   const session=getSession(args[0])
   return reviewRows(result(state.index,session),filter,session.marks,num)
@@ -145,19 +150,24 @@ document.addEventListener('click',event=>{
   if(act==='suggest') return void getSuggestion().catch(reportError)
   if(act==='test-model') return void testModel(btn).catch(reportError)
   if(act==='cancel-parse') return cancelParse()
-  if(act==='explain-topic') return void explainTopic(key).catch(reportError)
+  if(act==='stop-marking')return cancelMarking()
+  if(act==='card-explain')return void explainCard(btn.closest('.card-reading')).catch(reportError)
+  if(act==='explain-topic') {
+    const filters=$('#filters')
+    if(filters)local.set('filters',Object.fromEntries(new FormData(filters)))
+    return go(['topic',key,page,...args].join('/'))
+  }
   if(act==='reteach') return void regenerate(btn).catch(reportError)
   if(['check-prev','check-next','fill-topics','apply-key','use-topic','edit-doc'].includes(act))return reviewAction(act,key)
   once(async()=>{
     if(launchActions.includes(act)) {
-      const from=page==='material'||page==='report'?page+'/'+args[0]:btn.dataset.from
+      const from=['material','report','topic'].includes(page)?page+'/'+args[0]:btn.dataset.from
       return beginChoice(act,key,args,from)
     }
     if(quizActions.includes(act)) return quizAction(act,n)
     switch(act) {
       case 'turn': turnPage(btn,n); break
       case 'subject': chooseSubject(page); break
-      case 'study-cards': openCards(key); break
       case 'switch-subject':
         closeModal()
         if(state.active!==key) {
@@ -207,7 +217,11 @@ document.addEventListener('change',event=>{
     if(file) (el.id==='package-file'?importData(file):loadDocument(file)).catch(reportError)
     return
   }
-  if(el.form?.id==='filters') filterInfo(el.form,el.name)
+  if(el.form?.id==='filters') {
+    const {filters}=filterInfo(el.form,el.name)
+    local.set('filters',filters)
+  }
+  if(el.id==='card-chapter'||el.id==='card-kind')updatePicker()
   if(el.id==='profile-choice')changeProfile(el.value)
   if(el.id==='mistake-filter') go('mistakes/'+(args[0]||'open')+(el.value?'/'+el.value:''))
   if(el.id==='source-select') sourceDialog(getMaterial(args[0]),Number(el.value),el.dataset.key)
@@ -225,7 +239,7 @@ document.addEventListener('change',event=>{
 
 document.addEventListener('input',event=>{
   const el=event.target
-  if(el.id==='blank') inputBlank(el.value)
+  if(el.id==='blank'||el.id==='written') inputBlank(el.value)
   if(el.form?.id==='plan-form') previewPlan(el.form,el.name)
 })
 document.addEventListener('reset',event=>{

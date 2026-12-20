@@ -128,7 +128,7 @@ try {
   await sleep(1700)
   await click('[name=kind][value=exercise] + span')
   await sleep(740)
-  note('导入自己的原题。有答案可计分，未附答案的题可以保留为自测。')
+  note('导入原题后，有答案的在本机比对。未附答案的题可用个人模型判分。')
   await click('.format-help summary')
   await sleep(2700)
   await click('.format-help summary')
@@ -138,7 +138,7 @@ try {
   await sleep(2100)
   await act('close')
   chapter='诊断测评'
-  note('没有试卷时会先提示导入。跳过后只从可计分的零散原题组卷。')
+  note('跳过导入会用练习原题组卷。缺答案时，答案和评分由大模型决定。')
   await nav('exam')
   await wait('.exam-prompt')
   await sleep(2000)

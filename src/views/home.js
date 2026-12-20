@@ -1,6 +1,6 @@
 import {state} from '../lib/store.js'
 import {h,icon,moreLink,subjectButton,bar,panelTitle,modal,timeText} from '../lib/ui.js'
-import {ratio,result,dateKey,weekStart,addDays,pad,studyWeek} from '../lib/study.js'
+import {ratio,result,dateKey,weekStart,addDays,pad,studyWeek,sessionPath} from '../lib/study.js'
 import {stages} from './stages.js'
 import {coastMarkup} from './cover.js'
 
@@ -54,7 +54,7 @@ export function weekSummary(weeksAgo=0) {
 export function recent(sessions,limit=3) {
   return sessions.length?`<div class="recent">${sessions.slice(0,limit).map(s=>{
     const r=result(state.index,s)
-    return `<a href="#/${s.finishedAt?'report':'quiz'}/${s.id}" class="recent-row">
+    return `<a href="#/${sessionPath(s)}" class="recent-row">
       <span class="mini-icon ${s.kind}">${icon(s.kind==='exam'?'ClipboardCheck':s.kind==='wrong'?'BookMarked':'PenLine',17)}</span>
       <div><strong>${h(s.title)}</strong><small>${timeText(s.updatedAt)}　${s.finishedAt ? (s.kind==='exam'?r.score+' 分':'答对 '+r.correct+' / '+r.total+' 题') : '已答 '+r.answered+' / '+r.total+' 题'}</small></div>
       <span class="more">${s.finishedAt?'查看':'继续'}${icon('ChevronRight',14)}</span></a>`
@@ -73,15 +73,13 @@ export function homePage() {
   const {index,sessions}=state
   const resume=sessions.find(s=>!s.finishedAt)
   const n=Math.min(5,index.q.size)
-  const study=index.content.cards?.length
   return `<section class="hero">
     ${coastMarkup()}
     <div class="hero-inner">
       <div class="hero-meta">${subjectButton(true)}</div>
-      <h1>${resume?(resume.kind==='exam'?'继续上次的测评':'继续上次的练习'):n?'今天，先练 '+n+' 道题':study?'用原题自测一下':index.topics.length?'先读懂一个知识点':'从一份资料开始'}</h1>
-      <div class="hero-actions">${resume?`<a class="btn primary" href="#/quiz/${resume.id}">继续答题${icon('ArrowRight',17)}</a><button class="hero-alt" data-act="quick">新练 ${n} 题${icon('ChevronRight',15)}</button>`:
+      <h1>${resume?(resume.kind==='exam'?'继续上次的测评':resume.selfStudy?'继续上次的自测':'继续上次的练习'):n?'今天，先练 '+n+' 道题':index.topics.length?'先读懂一个知识点':'从一份资料开始'}</h1>
+      <div class="hero-actions">${resume?`<a class="btn primary" href="#/${sessionPath(resume)}">继续答题${icon('ArrowRight',17)}</a><button class="hero-alt" data-act="quick">新练 ${n} 题${icon('ChevronRight',15)}</button>`:
         n?`<button class="btn primary" data-act="quick">快速练习${icon('ArrowRight',17)}</button><a class="hero-alt" href="#/practice">自选知识点${icon('ChevronRight',15)}</a>`:
-        study?`<button class="btn primary" data-act="study-cards">开始自测${icon('ArrowRight',17)}</button><a class="hero-alt" href="#/practice">查看知识点</a>`:
         `<a class="btn primary" href="#/practice/import">导入资料${icon('ArrowRight',17)}</a>${index.topics.length?'<a class="hero-alt" href="#/practice">查看知识点</a>':'<a class="hero-alt" href="#/settings/model/practice">配置模型'+icon('ChevronRight',15)+'</a>'}`}</div>
     </div>
   </section>

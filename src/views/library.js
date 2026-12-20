@@ -41,15 +41,15 @@ function importList() {
     ${samples.length?`<section class="samples">${panelTitle('配套资料')}${samples.map(m=>materialLink(m,true)).join('')}</section>`:''}
     </div>`
 }
-const hints={lesson:'讲义、课件或课堂笔记，作为知识点解析的依据。',exercise:'题库或试卷，只收录你确认的原题。',focus:'考纲、划重点或复习范围，用来确定复习顺序。'}
+const hints={lesson:'讲义、课件或课堂笔记，作为知识点解析的依据。',exercise:'题库或试卷，答案可留空。只收录你确认的原题。',focus:'考纲、划重点或复习范围，用来确定复习顺序。'}
 function formatHint() {
   return `<details class="format-help"><summary>查看习题格式</summary>
-    <p>每题从新的一行开始，保留原有的章节和题型标题。选项从 A 起连续编号，答案放在题后或卷末。缺答案时可以自测、手填或在核对时获取模型建议。</p>
+    <p>每题从新的一行开始，保留原有的章节和题型标题。选项从 A 起连续编号，答案放在题后或卷末。缺答案可以直接保留，提交作答时由个人模型判分，答案和评分由大模型决定，结果仅供参考。</p>
     <pre>题号. 【知识点：名称】原题题干
 A. 原文选项  B. 原文选项
 答案：原文答案（可留空）
 解析：原文解析（选填）</pre>
-    <p>多选答案可写 AC，判断写正确或错误，填空写原答案。CSV 可用「题干、A、B、C、D、答案、知识点、题型、解析」等列。</p></details>`
+    <p>多选答案可写 AC，判断写正确或错误，填空写原答案。大题请标注【简答题】、【计算题】或【论述题】等题型。CSV 可用「题干、A、B、C、D、答案、知识点、题型、解析」等列。</p></details>`
 }
 export function openImport(from='practice',pane='file',previous) {
   cancelParse()
@@ -85,7 +85,7 @@ export function openImport(from='practice',pane='file',previous) {
       </div>
       <form id="text-area" hidden>
         <label class="field"><span>资料名称</span><input name="name" placeholder="例如，大学物理期末复习" maxlength="150"></label>
-        <label class="field"><span>资料正文</span><textarea rows="6" name="text" placeholder="可在开头注明学科和知识点，练习请保留题号和答案。" required maxlength="1500000"></textarea></label>
+        <label class="field"><span>资料正文</span><textarea rows="6" name="text" placeholder="可在开头注明学科和知识点，练习请保留题号和选项，答案可留空。" required maxlength="1500000"></textarea></label>
       </form>
       <div class="reader-consent">${active?`<label class="check"><input type="checkbox" id="use-reader" checked>使用 ${h(config.reader||config.model)} 识别学科和知识点</label><small>会将资料文字片段和题干发送至 ${h(new URL(config.endpoint).host)}。取消勾选可手动填写。</small>`:
         `${icon('ShieldCheck',17)}<p>${config.model&&!ready({...config,enabled:true})?'当前标签页没有可用 Key，仅在本机读取。':config.model?'已保存模型，模型辅助尚未开启。':'当前仅在本机读取，可手动填写学科。'}<a class="link" href="#/settings/model/${origin}">${config.model&&!ready({...config,enabled:true})?'补充配置':config.model?'去开启':'配置模型自动识别'}${icon('ChevronRight',14)}</a></p>`}</div>
@@ -230,7 +230,7 @@ function reviewImport() {
 async function updateBinding(form) {
   const value=form.elements.subject.value.trim()
   const match=personalSubject(value)
-  $('#subject-action').textContent=match?'将加入「'+match.name+'」，保留原有的 '+match.count+' 道计分题和学习记录。':value?'将新建「'+value+'」，与其他学科分开保存。':'请填写学科名称。'
+  $('#subject-action').textContent=match?'将加入「'+match.name+'」，保留原有的 '+match.count+' 道原题和学习记录。':value?'将新建「'+value+'」，与其他学科分开保存。':'请填写学科名称。'
   const ref=preview
   if(preview.bindingKey!==match?.key) {
     // 等待另一个学科读取时也不能提交上一学科带入的答案。
@@ -291,10 +291,10 @@ async function confirmImport(form) {
   const {kind,past}=preview
   const draft={...preview,subject,year,topics}
   try {
-    const {added,cardsAdded,material}=await importMaterial(draft)
+    const {material}=await importMaterial(draft)
     closeModal()
     go(origin)
-    toast(subject+' · 已导入'+(material.past?'历年真题':materialKinds[kind])+(kind==='exercise'?'，新增 '+added+' 道计分题'+(cardsAdded?'、'+cardsAdded+' 道自测题':''):'，已关联 '+topics.length+' 个知识点'))
+    toast(subject+' · 已导入'+(material.past?'历年真题':materialKinds[kind])+(kind==='exercise'?'，收录 '+material.questionIds.length+' 道原题':'，已关联 '+topics.length+' 个知识点'))
   }catch(e) {
     button.disabled=false
     err.hidden=false

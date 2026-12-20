@@ -1,6 +1,6 @@
 import Dexie from 'dexie'
 import { readPackage, retiredPack } from './validate.js'
-import { indexContent, progress, updateProgress, dateKey, newId } from './study.js'
+import { indexContent, progress, updateProgress, dateKey, newId, reconcileDraft } from './study.js'
 import { analyze } from './analyze.js'
 import { emptyCourse, mergeMaterial } from './courses.js'
 import { labelKey } from './questions.js'
@@ -44,7 +44,7 @@ let samples=[]
 const computeMaterial=(m,index)=>({...m,findings:analyze(index,m.pages)})
 const initial=()=>emptyCourse('选择学科')
 function summary(key,pack) {
-  return {key,name:pack.subject,count:pack.questions.length,topics:pack.chapters.reduce((n,c)=>n+c.topics.length,0)}
+  return {key,name:pack.subject,count:pack.questions.length+(pack.cards?.length||0),topics:pack.chapters.reduce((n,c)=>n+c.topics.length,0)}
 }
 export function personalSubject(name) {
   return state.subjects.find(s=>labelKey(s.name)===labelKey(name))
@@ -64,6 +64,7 @@ export function getSession(id) {
 export function studyOrigin(session) {
   const path=session.from||''
   const [page,key,num]=path.split('/')
+  if (/^topic\/[\w-]+$/.test(path)&&state.index.byTopic.has(key))return {path,label:'返回知识点解析'}
   if (/^material\/[\w-]+$/.test(path)&&getMaterial(key)) return {path,label:'返回资料重点'}
   if (/^report\/[\w-]+$/.test(path)&&getSession(key)?.finishedAt&&key!==session.id) return {path,label:getSession(key).kind==='exam'?'返回诊断报告':'返回练习结果'}
   if (/^plan\/week\/\d+$/.test(path)&&state.plan?.weeks[num]) return {path,label:'返回计划打卡'}
@@ -184,8 +185,9 @@ async function readCourse(key) {
   throw Error('学科不存在，请刷新后再试。')
 }
 async function activate(key,data,{discard=false}={}) {
-  const {content,sessions,plan,materials,cache}=data
+  const {content,plan,materials,cache}=data
   const index=indexContent(content)
+  const sessions=data.sessions.map(s=>reconcileDraft(index,s))
   const list=materials.map(m=>computeMaterial(m,index))
   const others=state.subjects.filter(s=>s.key!==key&&(!discard||s.key!==state.active))
   if(state.active!==key) {
@@ -199,6 +201,8 @@ async function activate(key,data,{discard=false}={}) {
     if(plan)await db.plans.put(plan)
     await db.cache.bulkPut(cache)
   }else {
+    const changed=sessions.filter((s,i)=>s!==data.sessions[i])
+    if(changed.length)await db.sessions.bulkPut(changed)
     await db.materials.clear()
     if(plan)await db.plans.put(plan)
   }
@@ -321,7 +325,7 @@ export function reserveCall(limit,profile) {
   return usageDb.transaction('rw',usageDb.usage,async()=>{
     const day=usageKey(profile)
     const count=(await usageDb.usage.get(day))?.count||0
-    if(count>=limit) throw Error('已达到今日调用上限，继续使用本地规则结果。')
+    if(count>=limit) throw Error('已达到今日调用上限，请调整模型设置或明天重试。')
     await usageDb.usage.put({day,count:count+1})
     return count+1
   })

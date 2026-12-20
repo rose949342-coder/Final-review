@@ -8,7 +8,7 @@ const [engine='chrome',mode='file',size='1390']=process.argv.slice(2)
 const site=mode==='web'?await serve():null
 const origin=mode==='dev'?'http://127.0.0.1:5198/':site?.url||single
 const browser=await openBrowser(engine)
-const p=await browser.newPage({viewport:{width:Number(size),height:883},timezoneId:'Asia/Shanghai'})
+const p=await browser.newPage({viewport:{width:Number(size),height:883},timezoneId:'Asia/Shanghai',serviceWorkers:'block'})
 const endpoint='https://lessons.invalid/v1'
 const address=endpoint+'/chat/completions'
 const monitor=observe(p,{allow:[address],expectedErrors:['503']})
@@ -30,7 +30,7 @@ await p.route('https://**/*',async route=>{
     labels:[{n:1,topic:'牛顿第二定律'},{n:2,topic:'牛顿第二定律'},{n:3,topic:'动量'},{n:4,topic:'动量'},{n:9,topic:'虚假考点'}],
     questions:[{stem:'这道题绝不能入库',answer:'X'}]
   }:{lines:data.question?['先判断受力方向','代入原题条件求解','检查错误原因']:[data.topic+'的含义','核对适用条件和易错点 <img src=x>']}
-  return route.fulfill({json:{choices:[{message:{content:JSON.stringify(output)}}]}})
+  return route.fulfill({headers:{'access-control-allow-origin':'*'},json:{choices:[{message:{content:JSON.stringify(output)}}]}})
 })
 const visible=async(s,t)=>p.locator(s).filter({hasText:t}).first().waitFor()
 const paper='1. 历年原题：惯性的量度是？\nA. 质量 B. 速度\n2. 【判断题】力可以改变运动状态。\n参考答案：1.A 2.对'
@@ -66,7 +66,8 @@ async function checkTopic() {
   await wait('.topic-tools:not([hidden])')
   await click('.topic-tools button')
   await wait('#topic-reading .lesson-steps')
-  assert.equal(await count('#topic-reading img'),0)
+  assert.equal(await count('#topic-reading img, dialog[open]'),0)
+  assert.ok(p.url().includes('#/topic/'))
 }
 try {
   await p.goto(origin+'#/home')
@@ -117,17 +118,20 @@ try {
   await frame('lesson-only')
   await checkTopic()
   assert.deepEqual(requests.at(-1).data.sources.map(s=>s.type),['教案'])
-  await act('close')
+  await click('main .back')
+  await wait('.notes-panel')
   await importText('focus','复习范围包括受力分析与加速度计算。','考试范围')
   await save()
   await checkTopic()
   assert.deepEqual(requests.at(-1).data.sources.map(s=>s.type),['考试重点','教案'])
   await frame('explanation')
-  await act('close')
+  await click('main .back')
+  await wait('.notes-panel')
 
   await importText('exercise',questions,'随堂题库')
   assert.deepEqual(requests.at(-1).data.outline.focus,['牛顿第二定律'])
-  await visible('#check-summary','选中 3 / 4')
+  await visible('#check-summary','选中 4 / 4')
+  await visible('#card-summary','1 道')
   await frame('check')
   assert.equal(await count('.import-question'),4)
   await first('[data-i="3"] [name=answer]').fill('B')
@@ -139,7 +143,9 @@ try {
   await click('.topic-tools button')
   await wait('#topic-reading .lesson-steps')
   assert.deepEqual(requests.at(-1).data.sources,[])
-  await act('close')
+  await click('main .back')
+  await wait('#filters')
+  assert.equal(await first('#filters [name=topic] option:checked').textContent(),'动量')
   await click('[form="filters"]')
   await click('#filters button[type=submit]')
   for(let i=0;i<4;i++) {
@@ -157,7 +163,8 @@ try {
   await p.locator('.mistake-group').filter({hasText:'牛顿第二定律'}).locator('.group-title button').click()
   await visible('#topic-reading','已缓存')
   assert.equal(requests.length,before)
-  await act('close')
+  await click('main .back')
+  await wait('.mistake-group')
   const wrong=p.locator('.mistake-group').filter({hasText:'牛顿第二定律'}).locator('.wrong-detail').first()
   await wrong.locator(':scope > summary').click()
   await wait('.solution .lesson-steps')

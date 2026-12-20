@@ -35,9 +35,8 @@ export function radar(chapters) {
 }
 function mastery(p) {
   const chart=radar(p.chapters)
-  const self=new Set(state.index.content.cards?.map(q=>q.topicId))
   const topicButton=t=>{
-    const [act,title]=state.index.groups.get(t.id)?.length?['topic','去练习']:self.has(t.id)?['study-cards','去自测']:['explain-topic','知识点解析']
+    const [act,title]=state.index.groups.get(t.id)?.length?['topic','去练习']:['explain-topic','知识点解析']
     return `<button class="link" data-act="${act}" data-key="${t.id}">${title}${icon('ChevronRight',14)}</button>`
   }
   return `<section class="panel mastery">
@@ -89,7 +88,8 @@ export function reviewRows(p,filter='all',marks=[],page=0) {
   return pages('reviews',rows,page,20,visible=>visible.map(row=>`<details class="review-question">
     <summary><span class="index-num">${pad(row.i+1)}${flagged.has(row.i)?'<span class="review-flag" aria-label="已标记">'+icon('Bookmark',14)+'</span>':''}</span><span class="pre">${h(row.question.stem)}</span>
       ${!row.answered?badge('未答'):row.correct?badge('正确','green'):badge('答错','red')}${icon('ChevronDown',16)}</summary>
-    ${qTags(row.question,row.topic)}${reviewDetail(row.question,row.a?.value)}
+    ${qTags(row.question,row.topic)}${reviewDetail(row.question,row.a)}
+    <button class="link" data-act="explain-topic" data-key="${row.topic.id}">知识点解析${icon('ChevronRight',16)}</button>
     <button class="link" data-act="topic" data-key="${row.topic.id}">练习此知识点${icon('ChevronRight',16)}</button>
   </details>`).join(''))
 }
@@ -98,6 +98,7 @@ export function reportPage(s) {
   const p=exam?profile(state.index,s):result(state.index,s)
   const origin=studyOrigin(s)
   const unseen=p.total-p.answered
+  const gradedByModel=p.rows.filter(r=>r.a?.verdict).length
   const recommended=exam?p.weak.slice(0,3):[]
   const existing=state.plan?.sessionId===s.id
   const output=exam?`<div class="cols report-grid">
@@ -114,7 +115,7 @@ export function reportPage(s) {
   </div>`:''
   return `${back(exam?'exam':'practice',exam?'诊断测评':'自由练习')}
     <section class="panel report-summary">
-      <div class="result-heading"><div><h1>${exam?'诊断报告':'练习结果'}</h1><p>${h(s.title)}</p></div>
+      <div class="result-heading"><div><h1>${exam?'诊断报告':s.selfStudy?'自测结果':'练习结果'}</h1><p>${h(s.title)}</p></div>
       <div class="actions">
         ${origin?`<a class="btn soft sm" href="#/${origin.path}">${icon('ArrowLeft',16)}${origin.label}</a>`:''}
         <button class="btn plain sm" data-act="retry" data-key="${s.id}">${icon('RotateCcw',15)}再做一次</button>
@@ -128,6 +129,7 @@ export function reportPage(s) {
         <div><strong>${unseen}</strong><small>未答</small></div>
         <div><strong>${duration(s.duration)}</strong><small>用时</small></div>
       </div>
+      ${gradedByModel?`<div class="score-source">${icon('Info',17)}<p>本次有 ${gradedByModel} 道题的答案和评分由大模型决定，结果仅供参考。展开下方题目可查看参考答案和评分依据。</p></div>`:''}
     </section>${output}
     <section class="panel review-list">${panelTitle('逐题解析',`<div class="tabs" id="review-tabs">
       ${[['all','全部',p.total],['wrong','答错',p.wrong],['skip','未答',unseen],...(s.marks.length?[['mark','标记',s.marks.length]]:[])].map(([key,title,count])=>`<button data-act="review-filter" data-key="${key}" aria-pressed="${key==='all'}" class="${key==='all'?'active':''}">${title} ${count}</button>`).join('')}</div>`)}

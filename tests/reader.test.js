@@ -133,7 +133,7 @@ test('每章附答案的重复题号只在本章匹配，不漏掉后续章节',
   const unscoped=localReading({...doc,pages:doc.pages.filter(x=>!x.startsWith('答案表'))},'exercise')
   assert.deepEqual(unscoped.questions.map(q=>q.rawAnswer),['','','',''])
 })
-test('CSV 主观题的附带参考只供自测，重号或重复选项不自动判分',()=>{
+test('CSV 主观题保留原文参考，重号或重复选项不自动判分',()=>{
   const table={...data,rows:[
     ['题号','题型','题干','A','B','答案'],
     ['１２','简答题','ID1','','','SOURCE'],
@@ -143,7 +143,7 @@ test('CSV 主观题的附带参考只供自测，重号或重复选项不自动�
   ]}
   const {questions}=localReading(table,'exercise')
   assert.deepEqual(questions.map(q=>q.number),[12,13,14,14])
-  assert.throws(()=>answerFor(questions[0]),/自测/)
+  assert.throws(()=>answerFor(questions[0]),/主观题/)
   assert.ok(forStudy(questions[0]))
   assert.ok(forStudy(questions[1]))
   assert.match(questions[1].note,/重复选项/)

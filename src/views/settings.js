@@ -1,4 +1,4 @@
-import {state,local,snapshot,callsToday,replaceData,personalSubject} from '../lib/store.js'
+import {state,local,snapshot,callsToday,replaceData,personalSubject,getSession} from '../lib/store.js'
 import {settings,configure,suggest,clearCredential,normalizeEndpoint,modelProfiles,activeProfile,addProfile,selectProfile,removeProfile,ready} from '../lib/model.js'
 import {readPackage} from '../lib/validate.js'
 import {dateKey} from '../lib/study.js'
@@ -20,7 +20,7 @@ function dataPanel() {
     </section>
     <section class="panel setting-group">
       ${panelTitle('教研内容',badge(empty?'待导入':'已载入','blue'))}
-      <div class="setting-row"><div><h3>${h(state.active==='start'?'尚未导入学科':c.subject)}</h3><p>${index.chapters.length} 章，${index.topics.length} 个知识点，${index.q.size} 道计分题，${c.cards?.length||0} 道自测题，${c.papers.length} 套诊断卷。</p></div>
+      <div class="setting-row"><div><h3>${h(state.active==='start'?'尚未导入学科':c.subject)}</h3><p>${index.chapters.length} 章，${index.topics.length} 个知识点，${index.q.size} 道原题，${c.papers.length} 套诊断卷。</p></div>
         <button class="btn plain sm" data-act="export-content" ${empty?'disabled':''}>${icon('FileJson',16)}导出内容包</button></div>
       <p class="small">内容包只包含学科内容，适合整理题库。导入同名学科的内容包会替换该学科的学习进度，请先导出备份。</p>
     </section>
@@ -44,7 +44,7 @@ function modelPanel() {
     ${c.profile!=='default'?'<button type="button" class="icon-btn text-red" data-act="remove-profile" aria-label="删除这份配置">'+icon('Trash2',17)+'</button>':''}</div>
     <label class="field"><span>配置名称</span><input name="profileName" required value="${h(activeProfile().name)}" maxlength="32"></label>
     <div class="row"><h2>模型辅助</h2><label class="switch"><input type="checkbox" name="enabled" role="switch" aria-label="开启模型辅助" ${c.enabled?'checked':''}><i></i></label></div>
-    <p class="small">开启后可识别资料、梳理知识点和讲解错题。判分、选题和排期在本地完成。</p>
+    <p class="small">开启后可识别资料、梳理知识点、评阅缺答案的原题和讲解错题。有答案的题在本机比对。</p>
     ${c.model&&!ready({...c,enabled:true})?`<p class="warning-text">已保存模型名称，当前标签页没有可用 Key。请填写 Key${c.enabled?'':'、打开上方开关'}并保存。</p>`:c.model&&!c.enabled?'<p class="warning-text">已保存模型，当前辅助功能关闭。打开上方开关并保存后生效。</p>':''}
     <label class="field"><span>接口地址</span>
       <input type="url" required name="endpoint" placeholder="https://example.com/v1" value="${h(c.endpoint)}" maxlength="700" spellcheck="false">
@@ -72,14 +72,19 @@ function modelPanel() {
       <p class="small">测试连接、失败请求和格式重试均计入次数。按本机日期重置，调用可能产生服务商费用。</p></section>
       <section class="panel rules">${panelTitle('发送哪些内容？')}
         <p>导入时可选择发送文字片段和题干来识别学科。点击知识点解析，会发送相关教案和考试重点。展开错题解题过程，还会发送这道题、参考答案和上次错答。</p>
+        <p>确认模型判分时，只发送待评原题、知识点、所属学科和你的作答。答案和评分由大模型决定，结果仅供参考。每次最多 5 题。</p>
         <p>报告和计划解读使用统计与周任务。重点归纳使用该份资料的文字。测试连接只发送测试提示。</p>
         <p>浏览器会直连指定地址。重复输入优先读取本地缓存。网络异常、格式不符或达到上限时保留本地结果。</p>
       </section>
       <section class="panel rules">${panelTitle('共用设备时')}<p>各配置单独保存接口、密钥和调用次数。同一浏览器内共用学习资料。需完全隔离时请使用不同浏览器用户。</p></section>
     </aside></div>`
 }
-export function settingsPage(tab='data',origin) {
-  return (['practice','exam'].includes(origin)?back(origin+'/import','返回资料导入'):'')+heading(tab==='model'?'模型设置':'设置',tab==='model'?'选择个人配置，接入你常用的模型服务。':'管理当前学科的本地数据和模型配置。',tab==='model'?'':subjectButton())+
+export function settingsPage(tab='data',origin,key,...parts) {
+  const previous=origin==='quiz'&&getSession(key)?back((getSession(key).selfStudy?'self/':'quiz/')+key,'返回作答'):
+    origin==='filters'?back('practice','返回自由练习'):
+    origin==='topic'&&state.index.byTopic.has(key)?back(['topic',key,...parts].join('/'),'返回知识点解析'):
+    ['practice','exam'].includes(origin)?back(origin+'/import','返回资料导入'):''
+  return previous+heading(tab==='model'?'模型设置':'设置',tab==='model'?'选择个人配置，接入你常用的模型服务。':'管理当前学科的本地数据和模型配置。',tab==='model'?'':subjectButton())+
     `<div class="tabs setting-tabs"><a href="#/settings/data" class="${tab==='data'?'active':''}">${icon('Database',17)}数据管理</a>
     <a href="#/settings/model" class="${tab==='model'?'active':''}">${icon('SlidersHorizontal',17)}模型设置</a></div>`+
     (tab==='model'?modelPanel():dataPanel())
@@ -177,7 +182,7 @@ export async function importData(file) {
   catch {throw Error('无法读取 JSON。请检查文件格式，原数据已保留。')}
   const {content,sessions,materials,plan}=readPackage(parsed)
   const contentOnly=parsed.kind==='review.content'
-  const summary=`「${content.subject}」共 ${content.questions.length} 道计分题、${content.cards?.length||0} 道自测题、${content.papers.length} 套卷。`+
+  const summary=`「${content.subject}」共 ${content.questions.length+(content.cards?.length||0)} 道原题、${content.papers.length} 套卷。`+
     (contentOnly?'这是教研内容包，不含个人数据。':`另有 ${sessions.length} 次答题记录、${materials.length} 份资料，${plan?'含':'不含'}学习计划。`)
   const replace=!!personalSubject(content.subject)
   const notice=replace?'将替换这门学科的题库和进度。其他学科和模型设置不变。':'将新增并打开这门学科。已有学科和模型设置不变。'

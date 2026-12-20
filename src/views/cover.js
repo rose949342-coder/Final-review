@@ -1,6 +1,6 @@
 import {local,state} from '../lib/store.js'
 import {icon} from '../lib/ui.js'
-import {result,dateKey} from '../lib/study.js'
+import {result,dateKey,sessionPath} from '../lib/study.js'
 import {lightPeriod,watchLocalClock} from '../lib/daylight.js'
 import {mountCoast} from '../lib/tide.js'
 import {attachTour,shortcuts,tourMarkup} from './tour.js'
@@ -46,10 +46,10 @@ export function coverPage() {
     </div>
     <div class="cover-copy">
       <h1 id="isle-title" tabindex="-1">复习屿${seal}</h1>
-      <p>${resume?`上次的${resume.kind==='exam'?'测评':'练习'}已答 ${progress.answered} / ${progress.total} 题。`:'导入手头的资料，安排自己的复习进度。'}</p>
+      <p>${resume?`上次的${resume.kind==='exam'?'测评':resume.selfStudy?'自测':'练习'}已答 ${progress.answered} / ${progress.total} 题。`:'导入手头的资料，安排自己的复习进度。'}</p>
       <div class="enter-row">
         <a class="enter-link" href="#/home">进入学习<svg aria-hidden="true" width="36" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 36 16"><path d="M1 8h32m-7-6 7 6-7 6"/></svg></a>
-        ${resume?`<a href="#/quiz/${resume.id}" class="continue-quiz">继续答题${icon('ChevronRight',14)}</a>`:`<button class="tour-try" data-jump="practice">了解功能${icon('ChevronDown',17)}</button>`}
+        ${resume?`<a href="#/${sessionPath(resume)}" class="continue-quiz">继续答题${icon('ChevronRight',14)}</a>`:`<button class="tour-try" data-jump="practice">了解功能${icon('ChevronDown',17)}</button>`}
       </div>
     </div>
     <div class="cover-foot">

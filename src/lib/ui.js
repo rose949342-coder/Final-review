@@ -6,7 +6,7 @@ import {
   NotebookPen, Pause, PenLine, Radar, RefreshCw, RotateCcw, Search,
   Settings, ShieldCheck, SlidersHorizontal, Target, Timer, Trash2, Upload, X
 } from 'lucide'
-import {pad,types,difficulties} from './study.js'
+import {pad,typeName,difficulties} from './study.js'
 import mark from '../assets/isle.svg?inline'
 import {state} from './store.js'
 import {printSketch} from '../views/illustrations.js'
@@ -46,7 +46,7 @@ export function bar(percent,tone='') {
 }
 export const badge=(label,tone='')=>`<span class="badge ${tone}">${h(label)}</span>`
 export function qTags(q,t) {
-  return `<div class="tags">${badge(types[q.type],'blue')}${badge(difficulties[q.difficulty])}<span>${h(t.name)}</span>${q.year?`<span>${q.year} 年</span>`:''}</div>`
+  return `<div class="tags">${badge(typeName(q),'blue')}${badge(difficulties[q.difficulty])}<span>${h(t.name)}</span>${q.year?`<span>${q.year} 年</span>`:''}</div>`
 }
 export function empty(name,title,note,cta='') {
   const art=({CalendarCheck:'calendar',BookCheck:'notebook',Award:'notebook',History:'notebook'})[name]

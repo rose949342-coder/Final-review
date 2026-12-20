@@ -1,5 +1,5 @@
 import {state,latestExam} from '../lib/store.js'
-import {ratio,result} from '../lib/study.js'
+import {ratio,result,sessionPath} from '../lib/study.js'
 import {completion} from '../lib/planner.js'
 import {h,icon,panelTitle,bar} from '../lib/ui.js'
 
@@ -16,14 +16,14 @@ function steps() {
   const r=last&&result(index,last)
   const stage=examDraft?1:plan&&plan.sessionId===exam?.id?2:exam?1:0
   return {stage,items:[
-    {title:'自由练习',href:draft?'quiz/'+draft.id:'practice',glyph:'PenLine',cta:draft?'继续练习':'去练习',
-      status:draft?'练习中':q&&practice===q?'已练完':practice?'已练习':q?'未开始':index.content.cards?.length?'可自测':'待导入',
-      metric:q?`已练 ${practice} / ${q} 题`:index.content.cards?.length?`已整理 ${index.content.cards.length} 道自测题，补充答案后可计分`:index.topics.length?`已整理 ${index.topics.length} 个知识点，等待导入习题`:'导入课程资料，选择知识点开始练习',
+    {title:'自由练习',href:draft?sessionPath(draft):'practice',glyph:'PenLine',cta:draft?(draft.selfStudy?'继续自测':'继续练习'):'去练习',
+      status:draft?'练习中':q&&practice===q?'已练完':practice?'已练习':q?'未开始':'待导入',
+      metric:q?`已练 ${practice} / ${q} 题`:index.topics.length?`已整理 ${index.topics.length} 个知识点，等待导入习题`:'导入课程资料，选择知识点开始练习',
       percent:ratio(practice,q)},
     {title:'诊断测评',href:examDraft?'quiz/'+examDraft.id:exam?'report/'+exam.id:'exam',glyph:'ClipboardCheck',
       cta:examDraft?'继续测评':exam?'看报告':'去测评',status:examDraft?'答题中':exam?'已交卷':'未测评',
       metric:examDraft?`已答 ${r.answered} / ${r.total} 题`:exam?`最近 ${r.score} 分，答对 ${r.correct} / ${r.total} 题`:
-        index.content.papers.length?`有 ${index.content.papers.length} 套试卷可选`:'用历年真题定位薄弱知识点',
+        index.content.papers.length?`有 ${index.content.papers.length} 套试卷可选`:q?'可用自由练习原题组卷':'导入真题或练习开始测评',
       percent:examDraft?ratio(r.answered,r.total):exam?100:0},
     {title:'学习计划',href:'plan',glyph:'CalendarDays',cta:plan?'看计划':exam?'去制定':'查看',
       status:plan?progress.done===progress.count?'已完成':'执行中':exam?'待制定':'待测评',

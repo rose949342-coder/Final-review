@@ -1,5 +1,7 @@
 // 保持原题的题干、选项、答案与分析模型的返回值分离。这里只有上传的文字和用户核对的答案。
 import { normalize } from './study.js'
+import {asType,questionKind,subjective} from './items.js'
+export {questionKind} from './items.js'
 
 const letters='ABCDEFGHIJ'
 const trueWords=/^(对|正确|是|真|√|✓|✔|t|true)$/i
@@ -10,15 +12,10 @@ export const labelKey=s=>normalize(s).replace(/\s+/g,'').toLowerCase()
 const difficulty=s=>({基础:1,容易:1,简单:1,进阶:2,中等:2,挑战:3,难:3,困难:3}[trim(s)]||([1,2,3].includes(+s)?+s:2))
 export const getYear=s=>Number(String(s).match(/(?:^|[^\d])((?:19|20|21)\d{2})(?=[^\d]|$)/)?.[1])||null
 
-function asType(s) {
-  return /填空|blank/i.test(s)?'blank':/判断|是非|boolean/i.test(s)?'boolean':
-    /多选|多项选择|multiple/i.test(s)?'multiple':/单选|单项选择|single/i.test(s)?'single':''
-}
-
 export function answerFor(row,raw=row.rawAnswer) {
   const value=trim(raw), clean=normalize(value)
   if(row.problem)throw Error(row.problem)
-  if(row.selfOnly||subjective.test(row.type||''))throw Error('主观题仅供自测')
+  if(row.selfOnly||subjective.test(row.type||''))throw Error('主观题需单独作答')
   if(!row.stem||row.stem.length>15000)throw Error('题干为空或过长')
   if(!clean)throw Error('缺少答案')
   const options=row.options.slice()
@@ -68,7 +65,7 @@ function tableQuestions(rows) {
     const type=value('题型','type'),selfOnly=subjective.test(type)
     const number=normalize(value('题号','原题号','number'))
     const missing=options.some(o=>!o)||options.length===1
-    const problem=selfOnly?'主观题仅供自测':missing?'选项编号不连续，请核对原文':''
+    const problem=selfOnly?'主观题需单独作答':missing?'选项编号不连续，请核对原文':''
     return {number:/^\d{1,5}$/.test(number)?Number(number):n+1,stem:trim(row[stem]),type,options,selfOnly,problem,
       chapter:short(value('章节','单元','chapter')),topic:short(value('知识点','考点','知识点名称','topic','知识点id','topicid')),
       subject:short(value('学科','科目','课程','subject')),year:getYear(value('年份','year')),difficulty:difficulty(value('难度','difficulty')),
@@ -79,15 +76,10 @@ function tableQuestions(rows) {
 const label=/【(?:知识点|考点|章节|单元|年份|难度|题型)[：:][^】\n]+】/gu
 const meta=/(?:^|[\s;；【])((?:知识点|考点|章节|单元|年份|难度|题型))\s*[：:]\s*([^\n;；】]*?)(?=\s+(?:知识点|考点|章节|单元|年份|难度|题型|题干|题目|答案|解析)\s*[:：]|[\n;；】]|$)/gu
 const qStart=/^[ \t　]*(?:第[ \t]*(\d{1,5})[ \t]*题[ \t]*[.、:：]?|[（(](\d{1,5})[)）]|(\d{1,5})(?:[.．](?!\d)|[、)）:：])|(?:题干|题目|问题)\s*[:：])[ \t　]*/gm
-const ansMarker=/(?:[【\[]\s*(?:参考|正确|标准)?答案\s*[】\]]\s*[：:]?|(?:参考|正确|标准)?答案\s*[：:]|(?:^|\n)[ \t]*(?:参考|正确|标准)?答案(?:[ \t]*(?:是|为)[ \t]*[：:]?|[ \t]+)(?=[A-JＡ-Ｊ0-9对错正确错误√×]))/i
+const ansMarker=/(?:(?:^|\n)[ \t]*(?:参考作答|参考要点|答)[ \t]*[:：]|[【\[]\s*(?:参考|正确|标准)?答案\s*[】\]]\s*[：:]?|(?:参考|正确|标准)?答案\s*[：:]|(?:^|\n)[ \t]*(?:参考|正确|标准)?答案(?:[ \t]*(?:是|为)[ \t]*[：:]?|[ \t]+)(?=[A-JＡ-Ｊ0-9对错正确错误√×]))/i
 const expMarker=/(?:[【\[](?:答案)?(?:解析|详解|解答)[】\]]\s*[:：]?|(?:答案)?(?:解析|详解|解答)\s*[:：])/i
 const optMarker=/(?:^|[\s　]|(?<=[?？。;；:：)）]))(?:[（(]([A-JＡ-Ｊ])[)）]|([A-JＡ-Ｊ])(?:[.．、:：)）]))[ \t]*/gm
-const kindLabel=/^[【\[(（]\s*(单选题?|单项选择题?|多选题?|多项选择题?|判断题?|填空题?|是非题?|简答题|论述题|证明题|问答题|辨析题|计算题|分析题|名词解释)\s*[】\])）]\s*/
-const subjective=/^(?:【|\[|（|\()?(?:简答题|论述题|证明题|问答题|辨析题|计算题|分析题|名词解释|材料题|解答题|综合题)/
-export function questionKind(row) {
-  if(subjective.test(row.type||''))return 'self'
-  return asType(row.type||'')||(row.options.length>1?'choice':/[＿_]{2,}|填空/.test(row.stem)?'blank':'')
-}
+const kindLabel=/^[【\[(（]\s*(单选题?|单项选择题?|多选题?|多项选择题?|判断题?|填空题?|是非题?|简答题|论述题|证明题|问答题|辨析题|计算题|分析题|名词解释|材料题|解答题|综合题|主观题|大题)\s*[】\])）]\s*/
 // 判断题在判分时才补齐固定的正误按钮，补齐前后的原题使用同一去重键。
 export function questionKey(row) {
   const options=!row.options.length&&questionKind(row)==='boolean'?['正确','错误']:row.options
@@ -182,7 +174,7 @@ function plainQuestion(text,number,defaults,key) {
     }
   }
   if(ansMarker.test(rawAnswer))problem='发现多个答案标记，请给每题单独编号'
-  if(selfOnly)problem='主观题仅供自测'
+  if(selfOnly)problem='主观题需单独作答'
   if(knownChoice&&marks.length<2)problem='缺少选择题选项'
   if(marks.some((m,i)=>normalize(m[1]||m[2])!==letters[i]))problem='选项编号不连续，请核对原文'
   if(body.includes('〔嵌入对象〕'))problem='含无法读取的嵌入对象，请对照原文件'
@@ -210,10 +202,15 @@ export function applyAnswerKey(questions,text) {
   for(const row of questions) {
     const value=keys.get(row.number)
     if(!value||counts.get(row.number)!==1||row.rawAnswer.trim())continue
-    try {answerFor(row,value)}catch{continue}
+    if(row.selfOnly) {
+      if(value.length>15000||!forStudy(row))continue
+      delete row.skipStudy
+    }else {
+      try {answerFor(row,value)}catch{continue}
+      row.issue=''
+      row.included=true
+    }
     row.rawAnswer=value
-    row.issue=''
-    row.included=true
     added++
   }
   return added
@@ -225,7 +222,7 @@ function answerSheet(source) {
   const keys=numberedAnswers(source.slice(split.index+split[0].length))
   return {source:source.slice(0,split.index),keys}
 }
-const sectionLine=/^(?:第?[一二三四五六七八九十百\d]+[、.．）)节]\s*|[（(][一二三四五六七八九十\d]+[）)]\s*)?(单项选择题|单选题|多项选择题|多选题|填空题|判断题|是非题|名词解释|问答题|简答题|论述题|辨析题|计算题|分析题|证明题|材料题|解答题|综合题)\s*(?:[（(].{0,130}[）)])?[：:]?$/
+const sectionLine=/^(?:第?[一二三四五六七八九十百\d]+[、.．）)节]\s*|[（(][一二三四五六七八九十\d]+[）)]\s*)?(单项选择题|单选题|多项选择题|多选题|填空题|判断题|是非题|名词解释|问答题|简答题|论述题|辨析题|计算题|分析题|证明题|材料题|解答题|综合题|主观题|大题)\s*(?:[（(].{0,130}[）)])?[：:]?$/
 const chapterLine=/^(?:第[〇零一二三四五六七八九十百\d]+(?:章|讲|单元|部分)[^\n。？！]{0,65}|(?:综合练习|综合测试|模拟试卷|模拟卷|单元练习|练习题)[（(][一二三四五六七八九十\d]+[）)])$/
 function sections(source) {
   const blocks=[]
@@ -255,7 +252,7 @@ function readSection(source,section) {
     starts=starts.filter(m=>!m[2])
   if(!starts.length) {
     const text=source.replace(/^(?:学科|科目|课程)\s*[:：][^\n]+\n?/gm,'').trim()
-    if(prose&&text)return [plainQuestion(text,1,section)]
+    if(text&&(prose||kindLabel.test(text)||/[＿_]{2,}/.test(text)||['blank','boolean'].includes(asType(section.题型||''))))return [plainQuestion(text,1,section)]
     return text.split(/\n\s*\n(?=[^\n])/).filter(s=>ansMarker.test(s)||s.search(optMarker)>=0).map((s,i)=>plainQuestion(s,i+1,section))
   }
   let defaults={...section,...metadata(source.slice(0,starts[0].index))}

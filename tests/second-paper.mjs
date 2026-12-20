@@ -47,8 +47,8 @@ try {
         await wait('.option.selected')
         await act('finish')
         await wait('#accept')
-        assert.match(await text('.dialog-content'),/19 道题未答/)
-        await click('dialog [data-act=close]')
+        assert.match(await text('#quiz-notice'),/19 道题未答/)
+        await click('#quiz-notice [data-act=dismiss-quiz]')
         await num(5)
       }
       for (const j of q.answer) {

@@ -1,4 +1,7 @@
+import {cardQuestion,usableCard,textEntry,needsModel} from './items.js'
 export const types = { single:'单选题', multiple:'多选题', boolean:'判断题', blank:'填空题' }
+export const practiceTypes={...types,choice:'选择题（未分单多选）',written:'主观题'}
+export const typeName=q=>q.type==='written'&&q.originalType&&q.originalType!=='自测题'?q.originalType:practiceTypes[q.type]
 export const difficulties = ['不限难度','基础','进阶','挑战']
 export const levels = ['基础薄弱','有一定基础','基础扎实']
 export function newId() {
@@ -22,12 +25,14 @@ export function indexContent(content) {
   const topics = content.chapters.flatMap((chapter, ci)=>chapter.topics.map((t,ti)=>({
     ...t, ci, ti, chapterId:chapter.id, chapterName:chapter.name, weight:chapter.weight,
   })))
-  const q = new Map(content.questions.map(x=>[x.id,x]))
+  const cards=(content.cards||[]).filter(usableCard).map(cardQuestion)
+  const all=new Map([...content.questions,...cards].map(x=>[x.id,x]))
+  const q=content.questionOrder?new Map(content.questionOrder.filter(id=>all.has(id)).map(id=>[id,all.get(id)])):all
   const byTopic = new Map(topics.map(t=>[t.id,t]))
   const groups = new Map(topics.map(t=>[t.id,[]]))
   for (const item of q.values()) groups.get(item.topicId).push(item.id)
   const chapters = content.chapters.map((c,ci)=>({...c,ci, ids:c.topics.flatMap(t=>groups.get(t.id))}))
-  return { q, topics, byTopic, groups, chapters, content }
+  return { q, cards, topics, byTopic, groups, chapters, content }
 }
 export const normalize = s => String(s).normalize('NFKC').trim().replace(/\u2212/g,'-')
 export function hasValue(value) {
@@ -35,13 +40,27 @@ export function hasValue(value) {
 }
 export function isCorrect(q, value) {
   if (!hasValue(value)) return false
-  if (q.type === 'blank') return q.answer.some(a=>normalize(a) === normalize(value[0]))
+  if (textEntry(q)) return q.answer.some(a=>normalize(a) === normalize(value[0]))
   return value.length === q.answer.length && q.answer.every(a=>value.includes(a))
 }
 export function answerText(q,value) {
   if (!hasValue(value)) return '未作答'
-  if (q.type==='blank') return value.join(' 或 ')
+  if (textEntry(q)) return value.join(' 或 ')
   return [...value].sort().map(i=>q.type==='boolean'?q.options[i]:String.fromCharCode(65+i)).join('、')
+}
+// 模型只评本次作答。以后补齐原文答案也不能覆写已经获得的评分。
+export const correctFor=(q,a)=>a?.verdict?.correct??isCorrect(q,a?.value)
+export const referenceText=(q,a)=>a?.verdict?.answer||(needsModel(q)?'未附答案':answerText(q,q.answer))
+// 交卷前补齐原文答案时，保留作答，撤下未入账的临时评分。已判分的记录维持原样。
+export function reconcileDraft(index,session) {
+  if(session.finishedAt)return session
+  let answers
+  for(const [i,a] of session.answers.entries()){
+    if(!a?.verdict||a.gradedAt||needsModel(index.q.get(session.ids[i])))continue
+    answers||=session.answers.slice()
+    answers[i]={value:a.value,gradedAt:null}
+  }
+  return answers?{...session,answers}:session
 }
 export function result(index,session) {
   let correct=0,answered=0,graded=0
@@ -49,7 +68,7 @@ export function result(index,session) {
     const question=index.q.get(id)
     const a=session.answers[i]
     const filled=hasValue(a?.value),marked=Boolean(a?.gradedAt)
-    const right=marked&&isCorrect(question,a.value)
+    const right=marked&&correctFor(question,a)
     if(filled)answered++
     if(marked)graded++
     if(right)correct++
@@ -77,10 +96,11 @@ export function profile(index,session) {
   const weak=topics.filter(t=>t.wrong>0).sort((a,b)=>a.percent-b.percent||b.count-a.count)
   return {...stats,topics,chapters,weak}
 }
-export function createSession({kind='practice', title, ids, paperId=null, from=null},now=Date.now()) {
+export const sessionPath=s=>(s.finishedAt?'report/':s.selfStudy?'self/':'quiz/')+s.id
+export function createSession({kind='practice', title, ids, paperId=null, from=null, selfStudy=false},now=Date.now()) {
   if (!ids.length) throw new Error('所选范围暂无可用题目，请更换筛选条件。')
   return {
-    id:newId(),kind,title,paperId,from,ids,index:0,
+    id:newId(),kind,title,paperId,from,ids,index:0,...(selfStudy?{selfStudy:true}:{}),
     answers:ids.map(()=>null), marks:[], createdAt:now, updatedAt:now, finishedAt:null, duration:0,
   }
 }
@@ -92,7 +112,7 @@ export function finish(session,now=Date.now()) {
 const byTime=(a,b)=>a.at-b.at
 function eventFor(index,session,i) {
   const id=session.ids[i],a=session.answers[i]
-  return {id,at:a.gradedAt,value:a.value,correct:isCorrect(index.q.get(id),a.value),sessionId:session.id}
+  return {id,at:a.gradedAt,value:a.value,correct:correctFor(index.q.get(id),a),sessionId:session.id,...(a.verdict?{verdict:a.verdict}:{})}
 }
 
 // 历史恢复与日常判题共用归档规则。按本地自然日统计，未判分的草稿不进入计数。
@@ -138,7 +158,7 @@ export function updateProgress(index,before,previous,next,sessions) {
     if(previous&&previous.ids[i]!==next.ids[i])return rebuild()
     const old=previous?.answers[i],a=next.answers[i]
     if(old?.gradedAt) {
-      if(old.gradedAt!==a?.gradedAt||old.value.length!==a.value.length||old.value.some((v,j)=>v!==a.value[j]))return rebuild()
+      if(old.gradedAt!==a?.gradedAt||old.verdict!==a.verdict||old.value.length!==a.value.length||old.value.some((v,j)=>v!==a.value[j]))return rebuild()
     } else if(a?.gradedAt) {
       if(a.gradedAt<=latest)return rebuild()
       added.push(eventFor(index,next,i))
@@ -177,8 +197,9 @@ export function pickQuestions(ids, count, stats, shuffle=false) {
   }
   return candidates.slice(0,count||ids.length)
 }
-export function filterQuestions(index,{chapter='',topic='',year='',type='',difficulty='',unseen=false},stats) {
-  return index.content.questions.filter(q=>
+export function filterQuestions(index,{chapter='',topic='',year='',type='',difficulty='',unseen=false,source=''},stats) {
+  return [...index.q.values()].filter(q=>
+    (!source||(source==='model'?needsModel(q):!needsModel(q))) &&
     (!chapter||index.byTopic.get(q.topicId).chapterId===chapter) &&
     (!topic||q.topicId===topic) && (!year||String(q.year)===String(year)) &&
     (!type||q.type===type) && (!difficulty||q.difficulty===Number(difficulty)) &&

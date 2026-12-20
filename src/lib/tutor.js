@@ -1,7 +1,7 @@
 import {request,settings,ready,cacheInfo} from './model.js'
 import {saveCache,state} from './store.js'
 import {topicSources,materialKinds,priorities} from './courses.js'
-import {answerText} from './study.js'
+import {answerText,referenceText} from './study.js'
 import {labelKey} from './questions.js'
 import {answerPrompt,stageAnswers} from './answers.js'
 
@@ -73,9 +73,9 @@ export function teachingContext(topic,wrong,config=settings(),card) {
   const body={subject:source.subject,chapter:topic.chapterName,topic:topic.name}
   if(wrong) {
     const q=state.index.q.get(wrong.id)
-    body.question={stem:q.stem,options:q.options,reference:answerText(q,q.answer),
+    body.question={stem:q.stem,options:q.options,reference:referenceText(q,wrong.wrong),
       mine:answerText(q,wrong.wrong.value),explanation:q.explanation,
-      referenceSource:q.answerSource==='model'?'已采用的模型建议，需独立核对':'导入时核对的答案'}
+      referenceSource:wrong.wrong.verdict?'上次模型判分的参考答案，需要核对':q.answerSource==='model'?'已采用的模型建议，需独立核对':'导入时核对的答案'}
   }
   if(card)body.question={type:card.type,stem:card.stem,options:card.options,reference:card.reference,explanation:card.explanation}
   const prompt=boundary+prompts[kind]+'请用简体中文，纯文本分步说明，不用 Markdown。输出 JSON {"lines":["第一段","第二段"]}，每一段讲一个步骤。'

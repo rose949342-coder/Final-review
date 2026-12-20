@@ -1,4 +1,5 @@
 import {templates as defaultTemplates} from './templates.js'
+import {usableCard,cardQuestion} from './items.js'
 import {newId,pickQuestions} from './study.js'
 import {labelKey,answerFor,forStudy,fallbackTopic,questionKey as identity} from './questions.js'
 import {validateContent,validatePages} from './validate.js'
@@ -19,6 +20,7 @@ export function mergeMaterial(content,draft,templates) {
   pack.workspace=true
   const existing=new Map(pack.questions.map(q=>[identity(q),q]))
   const cards=new Map((pack.cards||[]).map(q=>[identity(q),q]))
+  const order=new Set(pack.questionOrder||[...pack.questions,...(pack.cards||[])].map(q=>q.id))
   let cardsAdded=0
   const chapterMap=new Map(pack.chapters.map(c=>[labelKey(c.name),c]))
   const topicMap=new Map(pack.chapters.flatMap(c=>c.topics.map(t=>[labelKey(t.name),t])))
@@ -53,20 +55,43 @@ export function mergeMaterial(content,draft,templates) {
   }else{
     const scored=new Set(questions.filter(r=>r.included).map(identity))
     for(const row of questions) {
-      if(draft.keepCards&&forStudy(row)) {
+      if(draft.keepCards!==false&&!row.skipStudy&&forStudy(row)&&usableCard(row)) {
         const token=identity(row)
-        if(cards.has(token)||existing.has(token)||scored.has(token))continue
-        const topicId=bind(row.topic||fallbackTopic(row),row.chapter)
-        cards.set(token,{id:newId(),topicId,type:row.type||'自测题',stem:row.stem,number:row.number,
-          options:[...row.options],reference:row.selfOnly?row.rawAnswer.slice(0,15000):'',explanation:row.explanation,note:row.note||''})
-        cardsAdded++
+        if(scored.has(token))continue
+        const previous=cards.get(token),fixed=existing.get(token)
+        const reference=row.selfOnly?row.rawAnswer.slice(0,15000).trim():''
+        if(previous&&reference&&previous.reference&&previous.reference!==reference)
+          throw Error('第 '+row.number+' 题与已有原题的参考答案冲突，请核对后再导入。')
+        let item=fixed||previous
+        if(!item) {
+          item={id:newId(),topicId:bind(row.topic||fallbackTopic(row),row.chapter),type:row.type||'自测题',
+            stem:row.stem,number:row.number,options:[...row.options],reference,explanation:row.explanation,
+            note:row.note||'',year:row.year||year||null,difficulty:row.difficulty||2}
+          cards.set(token,item)
+          cardsAdded++
+        }else if(previous&&reference&&!previous.reference) {
+          previous.reference=reference
+          previous.upgraded=true
+          cardsAdded++
+        }
+        questionIds.add(item.id)
+        order.add(item.id)
+        usedTopics.add(item.topicId)
+        continue
       }
       if(!row.included)continue
       const values=answerFor(row)
       const q={...values,id:newId(),stem:row.stem,year:row.year||year||null,difficulty:row.difficulty,explanation:row.explanation}
       if(row.confirmedModel&&row.confirmedModel===row.rawAnswer)q.answerSource='model'
       const token=identity(q)
-      cards.delete(identity(row))
+      const previous=cards.get(token)
+      if(previous) {
+        // 沿用自测原题的 ID，让以前的答卷、历史评分、原卷顺序和错题仍可回看。
+        q.id=previous.id
+        q.previousType=cardQuestion(previous).type
+        q.topicId=previous.topicId
+        cards.delete(token)
+      }
       const old=existing.get(token)
       if(row.reused&&(!past||row.reused!==old?.id))throw Error('沿用的原题已变化，请重新核对当前学科与答案。')
       if(old) {
@@ -75,24 +100,27 @@ export function mergeMaterial(content,draft,templates) {
         usedTopics.add(old.topicId)
         continue
       }
-      q.topicId=bind(row.topic||fallbackTopic(row),row.chapter)
+      q.topicId||=bind(row.topic||fallbackTopic(row),row.chapter)
+      usedTopics.add(q.topicId)
+      order.add(q.id)
       pack.questions.push(q)
       questionIds.add(q.id)
       existing.set(token,q)
     }
     if(cards.size||pack.cards)pack.cards=[...cards.values()]
-    if(!questionIds.size&&!cardsAdded)throw Error(draft.keepCards?'没有可新增的原题，请检查重复内容和答案。':'请先核对原题及答案，至少选择一道可以判分的题。')
-    if(!questionIds.size)material.past=false
+    if(cards.size||pack.questionOrder)pack.questionOrder=[...order]
+    if(!questionIds.size)throw Error('请至少保留一道题干和选项完整的原题。')
   }
   material.questionIds=[...questionIds]
   material.topicIds=[...usedTopics]
+  const added=pack.questions.length-(content?.questions.length||0)
   if(material.past) {
     const same=pack.papers.find(p=>p.past&&JSON.stringify(p.questionIds)===JSON.stringify(material.questionIds))
-    if(same)throw Error('这套真题已经导入，可以直接在诊断测评中使用。')
-    pack.papers.push({id:material.id,name:material.name.replace(/\.(pdf|docx?|pptx|txt|csv)$/i,'').slice(0,100)||'历年真题',
+    if(same&&!added&&!cardsAdded)throw Error('这套真题已经导入，可以直接在诊断测评中使用。')
+    // 同一套试卷补上答案时保留原卷 ID，避免出现两张相同的诊断卷。
+    if(!same)pack.papers.push({id:material.id,name:material.name.replace(/\.(pdf|docx?|pptx|txt|csv)$/i,'').slice(0,100)||'历年真题',
       past:true,year:year||null,questionIds:material.questionIds})
   }
-  const added=pack.questions.length-(content?.questions.length||0)
   if(kind==='exercise'&&!material.past&&!added&&!cardsAdded)throw Error('所选题目已经在当前学科的题库里了。')
   return {content:validateContent(pack),material,added,cardsAdded}
 }
@@ -122,7 +150,7 @@ export function availablePapers(index) {
   return index.content.papers.slice().sort((a,b)=>Number(!!b.past)-Number(!!a.past)||(b.year||0)-(a.year||0))
 }
 export function looseQuestions(index,materials,stats) {
-  if(!index.content.workspace)return []
+  if(!index.content.workspace&&index.content.papers.length)return []
   const used=new Set(index.content.papers.flatMap(p=>p.questionIds))
   const loose=[...index.q.keys()].filter(id=>!used.has(id))
   const ids=selectPractice(index,materials,stats,loose,0)
