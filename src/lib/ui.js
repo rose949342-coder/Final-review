@@ -3,7 +3,7 @@ import {
   CalendarCheck, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleAlert,
   CircleCheck, CircleX, ClipboardCheck, Database, Download, FileJson, FileSearch, FileSpreadsheet,
   FileText, FolderOpen, HardDrive, History, House, Info, LayoutGrid, LockKeyhole,
-  NotebookPen, Pause, PenLine, Play, Radar, RefreshCw, RotateCcw, Search,
+  NotebookPen, Pause, PenLine, Radar, RefreshCw, RotateCcw, Search,
   Settings, ShieldCheck, SlidersHorizontal, Target, Timer, Trash2, Upload, X
 } from 'lucide'
 import {pad,types,difficulties} from './study.js'
@@ -15,7 +15,7 @@ const paths={
   CalendarCheck, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleAlert,
   CircleCheck, CircleX, ClipboardCheck, Database, Download, FileJson, FileSearch, FileSpreadsheet,
   FileText, FolderOpen, HardDrive, History, House, Info, LayoutGrid, LockKeyhole,
-  NotebookPen, Pause, PenLine, Play, Radar, RefreshCw, RotateCcw, Search,
+  NotebookPen, Pause, PenLine, Radar, RefreshCw, RotateCcw, Search,
   Settings, ShieldCheck, SlidersHorizontal, Target, Timer, Trash2, Upload, X
 }
 const markup=new Map()

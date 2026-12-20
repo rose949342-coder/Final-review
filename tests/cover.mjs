@@ -19,7 +19,7 @@ const readInk=()=>p.evaluate(()=>{
 async function stable() {
   const state=await readInk()
   await p.waitForTimeout(240)
-  assert.equal(await readInk(),state,'暂停或减少动态效果时画面应保持静止')
+  assert.equal(await readInk(),state,'减少动态效果时画面应保持静止')
 }
 async function moving() {
   const state=await readInk()
@@ -32,6 +32,7 @@ async function light(mode) {
   assert.equal(await p.locator('[data-light-option][aria-pressed="true"]').count(),1)
 }
 try {
+  await p.clock.setFixedTime(new Date('2026-12-20T10:00:00+08:00'))
   await p.goto(origin)
   await wait('.cover')
   if(site) {
@@ -57,16 +58,12 @@ try {
   await p.mouse.down()
   await p.mouse.move(650,622,{steps:7})
   await p.mouse.up()
-  await click('#motion')
-  await wait('#motion[aria-label="播放动效"]')
-  await stable()
+  assert.equal(await p.locator('#motion').count(),0)
   await light('dusk')
   await light('night')
-  await stable()
+  await moving()
   await p.reload()
-  await wait('.cover[data-light=night].calm')
-  await wait('#motion[aria-label="播放动效"]')
-  await click('#motion')
+  await wait('.cover[data-light=day]:not(.calm)')
   await moving()
   await light('day')
   await p.waitForTimeout(530)
@@ -99,7 +96,7 @@ try {
   await first('#skip-cover').uncheck()
   await p.emulateMedia({reducedMotion:'reduce'})
   await wait('.cover.calm')
-  assert.equal(await first('#motion').isVisible(),false)
+  assert.equal(await p.locator('#motion').count(),0)
   await stable()
   await light('night')
   await stable()
@@ -120,13 +117,14 @@ try {
   await p.goto(origin+'#/exam')
   await wait('.paper')
   await p.goto(origin)
-  await wait('.cover[data-light=night]')
+  await p.reload()
+  await wait('.cover[data-light=day]')
   await p.emulateMedia({reducedMotion:'no-preference'})
-  await wait('#motion')
+  await wait('.cover:not(.calm)')
   await moving()
   mon.check()
   assert.deepEqual(mon.failed,[])
-  console.log('✓',engine,site?'离线缓存':'单文件','粒子、触控、明暗切换、暂停、减少动效、键盘进入、跳过、返回、续答与 8 种尺寸')
+  console.log('✓',engine,site?'离线缓存':'单文件','粒子、触控、临时预览、恢复系统光照、减少动效、键盘进入、跳过、返回、续答与 8 种尺寸')
 } catch(e) {
   await errorReport(p,mon)
   throw e

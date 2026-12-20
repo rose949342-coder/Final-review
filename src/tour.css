@@ -35,6 +35,17 @@
 .tour-distance i {display:block;width:100%;height:1px;transform-origin:left;transform:scaleX(var(--read,0));background:currentColor}
 .tour-distance svg {position:absolute;bottom:0;width:26px;height:20px;left:calc((100% - 26px) * var(--read,0));opacity:min(1,calc(var(--read,0) * 18))}
 
+/* 浮入时只移动视觉层，保留原生滚动位置、吸顶导航和键盘焦点。 */
+@media (prefers-reduced-motion:no-preference) {
+  .cover:not(.calm)+.tour::before {
+    content:"";position:absolute;bottom:calc(100% - 1px);left:0;right:0;
+    height:clamp(16px,2.1vw,30px);background:#fcfbf4;pointer-events:none;
+    border-radius:clamp(20px,3vw,42px) clamp(20px,3vw,42px) 0 0;
+    box-shadow:0 -8px 24px #0a282f1c;
+    transform-origin:bottom;transform:scaleY(var(--edge,0));
+  }
+}
+
 /* Printed chapters */
 .stop {scroll-margin-top:var(--bar);overflow:clip;position:relative}
 .tour-inner {max-width:var(--tour-width);margin:auto;width:calc(100% - 2 * var(--gutter));min-height:clamp(636px,79svh,855px);display:grid;grid-template-columns:.85fr 1.26fr;align-items:center;gap:clamp(38px,7vw,116px);padding:clamp(85px,11vh,136px) 0}
@@ -163,16 +174,24 @@
 .bay-foot img {filter:saturate(.78) brightness(2.7)}
 .bay-foot a {margin-left:auto;margin-right:45px}
 .bay-foot :is(button,a):hover {color:#ffdc9b}
-@keyframes tour-in {from {transform:translateY(22px);opacity:.32}}
+@keyframes tour-copy-in {
+  from {transform:translate3d(0,clamp(32px,6svh,64px),0);opacity:0}
+  to {transform:translate3d(0,0,0);opacity:1}
+}
+@keyframes tour-card-in {
+  from {transform:translate3d(0,clamp(50px,10svh,98px),0) scale(.965);opacity:0}
+  to {transform:translate3d(0,0,0) scale(1);opacity:1}
+}
 @keyframes tour-bar {from {transform:scaleX(0)}}
 @keyframes tour-highlight {from {background-size:0 100%}}
 @keyframes tour-chart {from {transform:scale(.4);opacity:.4}}
 @keyframes tour-point {0%,100%{transform:none}50%{transform:translateY(4px)}}
 @media (prefers-reduced-motion:no-preference) {
   .cover:not(.calm) .tour-down svg {animation:tour-point 2.3s 2 ease-in-out}
-  .cover:not(.calm)+.tour .seen .tour-copy {animation:tour-in .62s cubic-bezier(.2,.58,.3,1)}
-  .cover:not(.calm)+.tour .seen .exhibit {animation:tour-in .74s cubic-bezier(.2,.58,.3,1)}
-  .cover:not(.calm)+.tour .seen .excerpt-page mark {animation:tour-highlight .6s ease-in-out}
+  .cover:not(.calm)+.tour .exhibit.below {opacity:0}
+  .cover:not(.calm)+.tour .tour-copy.surfaced {animation:tour-copy-in .78s cubic-bezier(.19,.82,.25,1) backwards}
+  .cover:not(.calm)+.tour .exhibit.surfaced {animation:tour-card-in .96s cubic-bezier(.19,.8,.23,1) .045s backwards}
+  .cover:not(.calm)+.tour .surfaced .excerpt-page mark {animation:tour-highlight .6s ease-in-out}
 }
 .cover.calm+.tour :is(.bay-vessel,.bay-moon,.bay-sail) {transform:none}
 .cover.calm+.tour *,.cover.calm+.tour *::after,.cover.calm :is(.tour-down,.tour-try) svg {transition:none}

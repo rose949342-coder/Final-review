@@ -199,7 +199,8 @@ main{padding-top:3mm}.brand{font-size:16pt}.hero h1{margin:1mm 0 2mm}.eyebrow{di
 <section class="more">
 <div class="section-title"><h2>使用与维护</h2><span>点开查看，打印时仅保留速查页</span></div>
 <details id="cover-help"><summary>从海岛封面进入学习</summary><div class="body">
-<p>点击海面可以拨动波纹，右上角可以切换晴昼、夕照和星夜，或暂停动效。向下滚动可预览选题方式、诊断组卷、每周时长和资料类型。预览中的勾选不保存。</p>
+<p>封面和学习首页按设备本地时间自动变换光线。每天 06:00 起是晴昼，17:00 起是夕照，19:00 至次日 06:00 是星夜。点击右上角可以临时预览，刷新或进入下一时段时会恢复自动切换。</p>
+<p>点击海面可以拨动波纹。向下滚动，依次体验自由练习、诊断测评、学习计划和资料导入。预览中的勾选不保存。启用系统的「减少动态效果」后，海面和滚动过渡会保持静态。</p>
 <p>点「进入学习」打开学习首页。第一门学科从「导入资料」开始。首页的三个阶段分别显示练习进度、最近测评和计划完成情况。有未完成的答卷时，可以从首页继续。</p>
 <p>点击学科名称切换已导入的学科。当前版本已移除旧版自带题库和对应草稿，自己导入的同名学科会保留。</p>
 </div></details>
@@ -247,7 +248,10 @@ npm run csv
 npm run build</pre>
 <p>开发命令会保持运行，后续命令请另开终端。构建生成 <code>dist/</code>、<code>delivery/复习屿.html</code> 和静态站点 ZIP。部署时使用 HTTPS 或本机地址，保留站点文件的相对路径。命令 <code>npm run check -- 文件.json</code> 可在本机检查教研内容包或学习备份。</p>
 <p>完整浏览器测试需要本机 Chrome。构建后可运行以下命令。回归测试只在隔离浏览器中使用临时测试标记，不读取个人浏览器的题库或模型密钥。</p>
-<pre>npm run test:intro
+<pre>npm run test:daylight
+npm run test:cover
+npm run test:scroll
+npm run test:intro
 npm run test:browser
 npm run test:courses
 npm run test:review

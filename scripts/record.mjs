@@ -52,9 +52,10 @@ const nav=async name=>{
 }
 
 try {
+  await p.clock.setFixedTime(new Date('2026-12-20T10:00:00+08:00'))
   await p.goto(single)
   await wait('.cover')
-  note('轻点海面拨动粒子。右上角可以切换晴昼、夕照和星夜。')
+  note('光线随本地时间变化。点右上角可以预览晴昼、夕照和星夜。')
   await sleep(1050)
   await p.mouse.move(518,651)
   await p.mouse.click(518,651)

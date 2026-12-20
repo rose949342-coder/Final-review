@@ -1,6 +1,7 @@
 import {local,state} from '../lib/store.js'
 import {icon} from '../lib/ui.js'
-import {result} from '../lib/study.js'
+import {result,dateKey} from '../lib/study.js'
+import {lightPeriod,watchLocalClock} from '../lib/daylight.js'
 import {mountCoast} from '../lib/tide.js'
 import {attachTour,shortcuts,tourMarkup} from './tour.js'
 import symbol from '../assets/isle.svg?inline'
@@ -19,25 +20,28 @@ const seal=`<svg class="sea-seal" viewBox="0 0 34 47" fill="none" aria-hidden="t
     <path d="M7 25q6-2 9-6 3 4 10 6M7 29q4-3 10 0t10 0M7 34q4-3 10 0t10 0M7 39q4-3 10 0t10 0"/>
   </g>
 </svg>`
-function today() {
-  const d=new Date()
-  return `<time datetime="${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}">${d.getFullYear()} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日<span>星期${'日一二三四五六'[d.getDay()]}</span></time>`
+function today(d) {
+  return `<time datetime="${dateKey(d)}">${d.getFullYear()} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日<span>星期${'日一二三四五六'[d.getDay()]}</span></time>`
 }
-const preferred=()=>{
-  const setting=local.get('light','day')
-  return landscapes.some(([key])=>key===setting)?setting:'day'
+// 手动选择仅预览本次打开时的当前时段，下一时段或刷新时自动跟随设备。
+let preview
+function preferred(now=new Date()) {
+  const {mode,since}=lightPeriod(now)
+  if(preview&&preview.since!==since)preview=undefined
+  return preview?.mode??mode
 }
 export function coverPage() {
   const resume=state.sessions.find(s=>!s.finishedAt)
   const progress=resume&&result(state.index,resume)
-  const light=preferred()
+  const now=new Date()
+  const light=preferred(now)
   return `<section class="cover" data-light="${light}" aria-labelledby="isle-title">
     ${coastMarkup()}
     <div class="cover-top">
-      <div class="cover-date"><img src="${symbol}" alt="" width="52" height="48">${today()}</div>
+      <div class="cover-date"><img src="${symbol}" alt="" width="52" height="48">${today(now)}</div>
       ${shortcuts()}
-      <div class="skies" role="group" aria-label="切换海岛光线">
-        ${landscapes.map(([key,label,d])=>`<button type="button" data-light-option="${key}" aria-label="${label}" aria-pressed="${light===key}" title="${label}">${symbolSvg(d)}<span>${label}</span></button>`).join('')}
+      <div class="skies" role="group" aria-label="光线随本地时间切换，点击可临时预览">
+        ${landscapes.map(([key,label,d])=>`<button type="button" data-light-option="${key}" aria-label="${label}" aria-pressed="${light===key}" title="${label} · 预览至下个时段">${symbolSvg(d)}<span>${label}</span></button>`).join('')}
       </div>
     </div>
     <div class="cover-copy">
@@ -49,9 +53,7 @@ export function coverPage() {
       </div>
     </div>
     <div class="cover-foot">
-      <div class="motion-info"><button type="button" id="motion"></button>
-        <span class="touch-hint">${symbolSvg('<ellipse cx="12" cy="15" rx="10" ry="4"/><ellipse cx="12" cy="15" rx="5" ry="1.8"/><path d="M10 6.5c0-1 2-3 2-3s2 2 2 3a2 2 0 0 1-4 0Z"/>')}<span>轻点海面，泛起涟漪</span></span>
-      </div>
+      <span class="touch-hint">${symbolSvg('<ellipse cx="12" cy="15" rx="10" ry="4"/><ellipse cx="12" cy="15" rx="5" ry="1.8"/><path d="M10 6.5c0-1 2-3 2-3s2 2 2 3a2 2 0 0 1-4 0Z"/>')}<span>轻点海面，泛起涟漪</span></span>
       <button class="tour-down" data-jump="practice" aria-label="向下浏览产品介绍"><span>向下浏览</span><svg width="16" height="22" viewBox="0 0 16 22" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M8 1v18m-6-6 6 6 6-6"/></svg></button>
       <label class="cover-pref"><input id="skip-cover" type="checkbox" ${local.get('skip-cover')?'checked':''}><span>下次直接进入学习页</span></label>
     </div>
@@ -60,50 +62,55 @@ export function coverPage() {
 export function attachCover() {
   const el=document.querySelector('.cover')
   if(!el)return
-  let paused=!!local.get('calm')
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
-  if(!paused&&!reduced.matches)el.classList.add('arrive')
-  const motion=el.querySelector('#motion')
-  const view=mountCoast(el.querySelector('.coast'),{initial:preferred(),paused})
-  const controls=el.querySelectorAll('button[data-light-option]')
+  const view=mountCoast(el.querySelector('.coast'),{initial:el.dataset.light})
+  const controls=el.querySelectorAll('[data-light-option]')
+  function paintSky(now) {
+    const time=el.querySelector('.cover-date time')
+    if(time.dateTime!==dateKey(now))time.outerHTML=today(now)
+    const light=preferred(now)
+    if(el.dataset.light===light)return
+    const swap=()=>{
+      if(!el.isConnected||light!==preferred())return
+      view?.colour(light)
+      el.dataset.light=light
+      for(const option of controls)option.setAttribute('aria-pressed',String(option.dataset.lightOption===light))
+    }
+    if(document.startViewTransition&&!reduced.matches&&el.getBoundingClientRect().bottom>0)document.startViewTransition(swap)
+    else swap()
+  }
   for(const button of controls) {
     button.onclick=()=>{
-      const light=button.dataset.lightOption
-      if(el.dataset.light===light)return
-      const swap=()=>{
-        view?.colour(light)
-        el.dataset.light=light
-        for(const option of controls)option.setAttribute('aria-pressed',String(button===option))
-        local.set('light',light)
-      }
-      if(document.startViewTransition&&!reduced.matches&&!paused) document.startViewTransition(swap)
-      else swap()
+      const now=new Date()
+      const {mode,since}=lightPeriod(now)
+      const chosen=button.dataset.lightOption
+      preview=chosen===mode?undefined:{mode:chosen,since}
+      paintSky(now)
     }
   }
   function updateMotion(){
-    if(paused||reduced.matches)el.classList.remove('arrive')
-    motion.hidden=!!reduced.matches||!view
-    motion.setAttribute('aria-label',paused?'播放动效':'暂停动效')
-    motion.innerHTML=icon(paused?'Play':'Pause',15)+'<span>'+(paused?'播放动效':'暂停动效')+'</span>'
-    el.classList.toggle('calm',paused||reduced.matches||!view)
+    if(reduced.matches)el.classList.remove('arrive')
+    el.classList.toggle('calm',reduced.matches||!view)
   }
-  motion.onclick=()=>{
-    paused=!paused
-    local.set('calm',paused)
-    view?.pause(paused)
-    updateMotion()
-  }
+  if(!reduced.matches)el.classList.add('arrive')
   updateMotion()
-  const closeTour=attachTour(el)
   reduced.addEventListener('change',updateMotion)
+  const stopClock=watchLocalClock(paintSky)
+  const closeTour=attachTour(el)
   el.querySelector('#skip-cover').onchange=e=>local.set('skip-cover',e.target.checked)
-  return ()=>{closeTour();view?.destroy();reduced.removeEventListener('change',updateMotion)}
+  return ()=>{stopClock();closeTour();view?.destroy();reduced.removeEventListener('change',updateMotion)}
 }
 export function attachPrint() {
   const host=document.querySelector('.hero .coast')
   if(!host)return
-  const light=preferred()
-  host.closest('.hero').dataset.light=light
-  const coast=mountCoast(host,{strip:true,initial:light})
-  return ()=>coast?.destroy()
+  const hero=host.closest('.hero')
+  hero.dataset.light=preferred()
+  const coast=mountCoast(host,{strip:true,initial:hero.dataset.light})
+  const stopClock=watchLocalClock(now=>{
+    const light=preferred(now)
+    if(hero.dataset.light===light)return
+    hero.dataset.light=light
+    coast?.colour(light)
+  })
+  return ()=>{stopClock();coast?.destroy()}
 }

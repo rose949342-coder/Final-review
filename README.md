@@ -4,9 +4,11 @@
 
 把讲义、练习题和历年试卷放进浏览器，从今天要练的知识点，一直安排到考前最后一天。
 
-[下载离线版](https://github.com/rose949342-coder/Final-review/raw/refs/heads/main/delivery/复习屿.html) · [观看 69 秒操作演示](https://github.com/rose949342-coder/Final-review/blob/main/delivery/操作演示.mp4) · [下载题库空表](https://github.com/rose949342-coder/Final-review/raw/refs/heads/main/delivery/教研模板/题库空表.csv)
+[下载离线版](https://github.com/rose949342-coder/Final-review/raw/refs/heads/main/delivery/复习屿.html) · [观看操作演示](https://github.com/rose949342-coder/Final-review/blob/main/delivery/操作演示.mp4) · [下载题库空表](https://github.com/rose949342-coder/Final-review/raw/refs/heads/main/delivery/教研模板/题库空表.csv)
 
 ![复习屿的星夜首页，月色下的灯塔与可交互的粒子海面](docs/cover.jpg)
+
+封面和学习首页随设备本地时间换景，06:00 起为晴昼，17:00 起为夕照，19:00 起为星夜。点击右上角可以临时预览其他光线，刷新或进入下一时段后恢复自动切换。向下滚动可逐一体验四个功能。
 
 ## 从第一份资料开始
 

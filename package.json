@@ -21,6 +21,8 @@
     "test:second": "node tests/second-paper.mjs",
     "test:docs": "node tests/documents.mjs",
     "test:guide": "node tests/guide.mjs",
+    "test:daylight": "node tests/daylight.mjs",
+    "test:scroll": "node tests/scroll.mjs",
     "test:cover": "node tests/cover.mjs",
     "test:intro": "node tests/intro.mjs",
     "test:long": "node tests/long-lists.mjs",

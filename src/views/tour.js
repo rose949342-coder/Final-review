@@ -136,7 +136,8 @@ export function attachTour(cover) {
   const stops=[...tour.querySelectorAll('[data-stop]')]
   const dock=tour.querySelector('.tour-distance')
   const bay=tour.querySelector('.tour-end')
-  let frame=0,active=-1
+  const entrances=stops.flatMap((section,i)=>[...section.querySelectorAll('.tour-copy,.exhibit')].map(node=>({i,node})))
+  let frame=0,active=-1,lastDistance=-1
   function onClick(event) {
     const btn=event.target.closest('button[data-jump],button[data-tour]')
     if(!btn)return
@@ -205,14 +206,33 @@ export function attachTour(cover) {
 
   // Use the native page scroller for touch, keyboard, trackpad and browser navigation.
   const bound=n=>Math.min(1,Math.max(0,n))
-  function update() {
+  // 离散滚轮一格可跨过整条导航。仅缓动首屏的视觉位置，不拦截输入或改写滚动坐标。
+  let wheelAt=-Infinity,lastY=scrollY,offset=0,lastFrame=0
+  window.addEventListener('wheel',e=>{
+    if(e.deltaY>0&&!e.ctrlKey)wheelAt=performance.now()
+  },{...opts,passive:true})
+  function update(now=performance.now()) {
     frame=0
-    const {top,height}=tour.getBoundingClientRect()
+    const introHeight=cover.offsetHeight
+    const {height}=tour.getBoundingClientRect()
+    const top=introHeight-scrollY
+    const step=scrollY-lastY
+    const previous=offset
+    if(top<=0||scrollY<=0||step<0||cover.classList.contains('calm'))offset=0
+    else if(step>24&&now-wheelAt<120)offset=Math.min(120,top*.6,offset+step*.82)
+    else if(offset)offset*=Math.exp(-Math.min(32,now-lastFrame)/60)
+    if(offset<.35)offset=0
+    lastY=scrollY
+    lastFrame=now
+    const distance=Math.max(0,Math.min(introHeight,scrollY-offset))
+    const lift=distance/introHeight
     const inView=innerHeight
     const line=Math.max(90,Math.min(360,inView*.44))
-    const positions=stops.map(section=>section.getBoundingClientRect().top)
+    const positions=stops.map(section=>section.getBoundingClientRect().top+offset-previous)
     const next=Math.max(0,positions.filter(y=>y<=line).length-1)
     const end=bay.getBoundingClientRect()
+    // 以区块内的布局位置为准。浮入时的位移不参与下一帧的触发判断。
+    const edges=entrances.map(({i,node})=>positions[i]+node.offsetTop)
     if(active!==next) {
       active=next
       tabs.forEach((t,i)=>i===active?t.setAttribute('aria-current','location'):t.removeAttribute('aria-current'))
@@ -220,15 +240,31 @@ export function attachTour(cover) {
     const progress=bound(-top/(height-inView))
     dock.style.setProperty('--read',progress.toFixed(4))
     if(end.top<inView)bay.style.setProperty('--arrival',bound((inView-end.top)/end.height).toFixed(4))
-    for(const [i,stop] of stops.entries()) {
-      if(positions[i]<inView*.9)stop.classList.add('seen')
+    if(previous!==offset)cover.style.transform=tour.style.transform=offset?'translate3d(0,'+offset.toFixed(2)+'px,0)':''
+    if(offset)schedule()
+    if(distance!==lastDistance) {
+      lastDistance=distance
+      cover.style.setProperty('--coast-shift',(distance*.68).toFixed(2)+'px')
+      cover.style.setProperty('--title-shift',(distance*.2).toFixed(2)+'px')
+      cover.style.setProperty('--shade',(lift*.22).toFixed(3))
+      // 导航在浮起时带一圈纸边，贴顶前自然收平。
+      const edge=bound(Math.min(lift/.14,(1-lift)/.28))
+      tour.style.setProperty('--edge',(edge*edge*(3-2*edge)).toFixed(3))
+    }
+    for(const [j,{node}] of entrances.entries()) {
+      const y=edges[j]
+      node.classList.toggle('below',y>=inView)
+      if(y>=inView)node.classList.remove('surfaced')
+      else if(y>0)node.classList.add('surfaced')
     }
   }
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(update)}
   window.addEventListener('scroll',schedule,{...opts,passive:true})
   window.addEventListener('resize',schedule,opts)
   const observer=new ResizeObserver(schedule)
+  observer.observe(cover)
   observer.observe(tour)
+  for(const section of stops)observer.observe(section)
   update()
   return ()=>{
     observer.disconnect()

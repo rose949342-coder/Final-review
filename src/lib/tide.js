@@ -193,7 +193,7 @@ function drift(c,f,p,dust,t,mouse,rings) {
   c.globalAlpha=1
 }
 
-export function mountCoast(host,{strip=false,initial='day',paused=false}={}) {
+export function mountCoast(host,{strip=false,initial='day'}={}) {
   const still=host.querySelector('[data-shore]'),water=host.querySelector('[data-tide]')
   if(!still||!water||!still.getContext('2d',{alpha:false})||!water.getContext('2d'))return null
   const c=water.getContext('2d')
@@ -202,7 +202,7 @@ export function mountCoast(host,{strip=false,initial='day',paused=false}={}) {
   let closed=false,offscreen=false,frame=0,refit=0,elapsed=0,then=0
   let rings=[],intro=true
   const preference=motion()
-  function stopped(){return strip||paused||preference.matches||offscreen||document.hidden||closed}
+  function stopped(){return strip||preference.matches||offscreen||document.hidden||closed}
   function draw(){
     if(!f)return
     c.clearRect(0,0,f.w,f.h)
@@ -302,7 +302,6 @@ export function mountCoast(host,{strip=false,initial='day',paused=false}={}) {
   fit()
   if(!stopped())sync()
   return {
-    pause(value){paused=value;sync()},
     colour(value){
       if(!palettes[value]||value===mode)return
       mode=value
