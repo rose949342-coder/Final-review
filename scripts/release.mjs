@@ -10,7 +10,7 @@ assert.equal(lines.length,1,'教研空表只能含有表头。')
 assert.ok(lines[0].startsWith('学科,章节,知识点,'))
 const files=async dir=>(await readdir(dir,{recursive:true,withFileTypes:true})).filter(e=>e.isFile())
   .map(e=>relative('.',join(e.parentPath,e.name)).replaceAll('\\','/')).sort()
-const source=['.gitignore','.gitattributes','README.md','docs/cover.jpg','package.json','package-lock.json','index.html','vite.config.js','delivery/'+template]
+const source=['.gitignore','.gitattributes','.github/workflows/pages.yml','README.md','docs/cover.jpg','package.json','package-lock.json','index.html','vite.config.js','delivery/'+template]
 for(const dir of ['src','scripts','tests']) source.push(...(await files(dir)).filter(f=>/\.(m?js|svg|woff|html|css|py)$/.test(f)||f==='src/assets/OFL.txt'||f==='src/assets/island.webp'))
 const base='delivery/'
 const list=['交付说明.html','复习屿.html','操作演示.mp4',template,'复习屿-静态站点.zip','复习屿-源码.zip']

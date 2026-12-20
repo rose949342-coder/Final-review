@@ -60,8 +60,14 @@ npm run build
 
 - `src/` 包含页面、资料解析、判分、学习计划和模型调用逻辑。
 - `tests/` 包含单元测试和隔离浏览器测试。构建后可在已安装 Chrome 的环境运行 `npm run test:browser` 和 `npm run test:review`。
-- `dist/` 是构建生成的静态站点。本站由 GitHub Pages 从 `gh-pages` 分支根目录发布。更新时，将 `dist/` 内的文件发布到该分支，并保留根目录的 `.nojekyll` 文件。
+- `dist/` 是本地构建生成的静态站点，无需提交。
 - `delivery/` 提供离线单文件、操作演示和题库空表。下载整个仓库后，打开 `delivery/交付说明.html` 可查看完整使用说明。
+
+## 自动部署
+
+把改动推送到 `main` 或合并到该分支后，[GitHub Actions](https://github.com/rose949342-coder/Final-review/actions/workflows/pages.yml) 会自动安装依赖、运行测试、构建项目，并把 `dist/` 发布到 [GitHub Pages](https://rose949342-coder.github.io/Final-review/)。无需再推送到 `gh-pages` 分支。测试或构建失败时，线上保留上一次成功发布的版本。
+
+可以用 [线上版本号](https://rose949342-coder.github.io/Final-review/revision.txt) 核对当前部署的提交。如需手动重新发布，在工作流页面点击 **Run workflow** 并选择 `main`。自动部署只更新在线体验站，离线版和源码压缩包随项目交付时单独打包。
 
 ## 致谢
 
