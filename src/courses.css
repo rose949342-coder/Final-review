@@ -62,7 +62,14 @@
 .group-title h2 {font-size:19px}
 .group-title small {display:block;margin-top:4px}
 .group-title .btn {background:var(--sheet);border:1px solid var(--border)}
-.mistake-group .mistake:nth-child(2) {border:0}
+.mistake-items .mistake:first-child {border:0}
+.mistake-toggle {display:flex;align-items:center;gap:8px;text-align:left;color:inherit;font:inherit}
+.mistake-toggle small {font-weight:400;font-size:13px}
+.mistake-toggle[aria-expanded="false"] .ico {transform:rotate(-90deg)}
+.mistake-group .group-title .btn {flex-shrink:0}
+.mistake-group .mistake>.row {flex-wrap:wrap}
+.mistake-group .mistake .actions {margin-left:auto}
+.mistake-batch {display:flex;justify-content:center;border-top:1px solid var(--rule);margin-top:20px;padding-top:20px}
 .mistake-group .mistake:last-child {padding-bottom:10px}
 .mistake-group .tags span:not(.badge):not(:last-child),.mistake-group .tags span:not(.badge):nth-child(3) {display:none}
 .wrong-detail summary small {display:inline-block;margin-left:10px;font-weight:400}

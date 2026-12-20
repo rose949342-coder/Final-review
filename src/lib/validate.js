@@ -120,7 +120,7 @@ function validateSession(s,p,index) {
     ),p+'回答')
     const gradedAt=a.gradedAt==null ? null : time(a.gradedAt,p+'判分时间')
     ensure((!ended||gradedAt)&&(kind!=='exam'||ended||!gradedAt),p+' 的判分状态冲突。')
-    return {value,gradedAt}
+    return {value,gradedAt,...(gradedAt&&a.dismissed===true?{dismissed:true}:{})}
   })
   return {kind,ids,answers,title:str(s.title,p+'标题',400),paperId:kind==='exam'?s.paperId:null,
     from:s.from==null?null:str(s.from,p+'来源',200),index:number(s.index,0,ids.length-1,p+'题号'),

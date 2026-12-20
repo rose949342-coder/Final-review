@@ -92,7 +92,7 @@ export function finish(session,now=Date.now()) {
 const byTime=(a,b)=>a.at-b.at
 function eventFor(index,session,i) {
   const id=session.ids[i],a=session.answers[i]
-  return {id,at:a.gradedAt,value:a.value,correct:isCorrect(index.q.get(id),a.value),sessionId:session.id}
+  return {id,...(a.dismissed?{dismissed:true}:{}),at:a.gradedAt,value:a.value,correct:isCorrect(index.q.get(id),a.value),sessionId:session.id}
 }
 
 // 历史恢复与日常判题共用归档规则。按本地自然日统计，未判分的草稿不进入计数。
@@ -110,6 +110,8 @@ function applyEvents(stats,events) {
       stats.correct++
       dailyCorrect.set(lastDay,(dailyCorrect.get(lastDay)||0)+1)
       if(old&&old.streak<2)mistakes.set(id,{...old,streak:old.streak+1,lastAt:at,next:addDays(lastDay,1)})
+    } else if(evt.dismissed) {
+      mistakes.delete(id)
     } else {
       mistakes.set(id,{id,missed:(old?.missed||0)+1,streak:0,wrong:evt,lastAt:at,next:lastDay})
     }
@@ -138,9 +140,9 @@ export function updateProgress(index,before,previous,next,sessions) {
     if(previous&&previous.ids[i]!==next.ids[i])return rebuild()
     const old=previous?.answers[i],a=next.answers[i]
     if(old?.gradedAt) {
-      if(old.gradedAt!==a?.gradedAt||old.value.length!==a.value.length||old.value.some((v,j)=>v!==a.value[j]))return rebuild()
+      if(old.dismissed!==a?.dismissed||old.gradedAt!==a?.gradedAt||old.value.length!==a.value.length||old.value.some((v,j)=>v!==a.value[j]))return rebuild()
     } else if(a?.gradedAt) {
-      if(a.gradedAt<=latest)return rebuild()
+      if(a.dismissed||a.gradedAt<=latest)return rebuild()
       added.push(eventFor(index,next,i))
     }
   }
@@ -164,6 +166,10 @@ export function studyWeek(stats,start) {
     correct+=stats.dailyCorrect.get(day)||0
   }
   return {dates,answered,correct,active}
+}
+export const retryLimit=20
+export function retryIds(ids) {
+  return ids.length>retryLimit?pickQuestions(ids,retryLimit,null,true):ids
 }
 export function pickQuestions(ids, count, stats, shuffle=false) {
   const candidates=[...ids]

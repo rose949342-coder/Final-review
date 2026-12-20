@@ -1,7 +1,7 @@
 import {state,studyOrigin} from '../lib/store.js'
 import {h,icon,duration,panelTitle,qTags,bar,back,badge,empty} from '../lib/ui.js'
 import {pages} from '../lib/pages.js'
-import {profile,result,pad} from '../lib/study.js'
+import {profile,result,pad,retryLimit} from '../lib/study.js'
 import {reviewDetail} from './practice.js'
 import {insight} from './insight.js'
 import {reportInput} from '../lib/insight-data.js'
@@ -118,7 +118,7 @@ export function reportPage(s) {
       <div class="actions">
         ${origin?`<a class="btn soft sm" href="#/${origin.path}">${icon('ArrowLeft',16)}${origin.label}</a>`:''}
         <button class="btn plain sm" data-act="retry" data-key="${s.id}">${icon('RotateCcw',15)}再做一次</button>
-        ${p.wrong?`<button class="btn ${exam?'soft':'primary'} sm" data-act="redo-wrong" data-key="${s.id}">重练错题（${p.wrong}）</button>`:''}
+        ${p.wrong?`<button class="btn ${exam?'soft':'primary'} sm" data-act="redo-wrong" data-key="${s.id}">重练错题（${p.wrong>retryLimit?'随机 '+retryLimit+' 题':p.wrong}）</button>`:''}
         ${exam?`<a class="btn primary sm" href="#/plan/${existing?'current':'new/'+s.id}">${existing?'查看学习计划':'制定学习计划'}${icon('ArrowRight',16)}</a>`:''}
       </div></div>
       <div class="score-row">

@@ -1,5 +1,5 @@
 import {state,saveSession,getSession,local} from './store.js'
-import {createSession,finish,result,hasValue,ratio} from './study.js'
+import {createSession,finish,result,hasValue,ratio,retryIds} from './study.js'
 import {selectPractice,looseQuestions} from './courses.js'
 import {go,toast,confirmAction,modal,icon,h,closeModal,duration} from './ui.js'
 import {quizPage,answerPage} from '../views/quiz.js'
@@ -39,14 +39,14 @@ export async function beginChoice(action,key,args,from) {
     return start({ids:pick(index.groups.get(key),10),title:topic.name,from})
   }
   if(action==='wrong-one') return start({kind:'wrong',ids:[key],title:'错题重练'})
-  if(action==='wrong-all') return start({kind:'wrong',ids:mistakeList(...args).map(m=>m.id),title:'错题重练'})
+  if(action==='wrong-all') return start({kind:'wrong',ids:retryIds(mistakeList(...args).map(m=>m.id)),title:'错题重练'})
   if(action==='start-exam') {
     const paper=index.content.papers.find(p=>p.id===key)
     return start({kind:'exam',ids:paper.questionIds,paperId:paper.id,title:paper.name})
   }
   if(action==='retry'||action==='redo-wrong') {
     const s=getSession(key)
-    if(action==='redo-wrong') return start({kind:'wrong',ids:result(index,s).rows.filter(r=>r.graded&&!r.correct).map(r=>r.question.id),title:'错题重练'})
+    if(action==='redo-wrong') return start({kind:'wrong',ids:retryIds(result(index,s).rows.filter(r=>r.graded&&!r.correct).map(r=>r.question.id)),title:'错题重练'})
     if(s.kind==='exam'){
       const draft=state.sessions.find(v=>v.kind==='exam'&&v.paperId===s.paperId&&!v.finishedAt)
       if(draft) return go('quiz/'+draft.id)

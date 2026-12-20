@@ -275,6 +275,28 @@ export function saveSession(session,regrade=false) {
   })
 }
 
+// 错题表从答题历史重建。只标记最后一次错答，保留成绩，也允许以后答错重新收录。
+export function dismissMistake(id) {
+  let sessions,stats
+  return commit([db.sessions,db.mistakes],async()=>{
+    const mistake=state.stats.mistakes.get(id)
+    if(!mistake)throw Error('这道题已移出，请刷新错题本。')
+    const original=getSession(mistake.wrong.sessionId)
+    const answers=original.answers.slice()
+    const i=original.ids.indexOf(id)
+    answers[i]={...answers[i],dismissed:true}
+    const changed={...original,answers}
+    sessions=state.sessions.map(s=>s===original?changed:s)
+    stats=progress(state.index,sessions)
+    await db.sessions.put(changed)
+    await db.mistakes.delete(id)
+  },()=>{
+    state.sessions=sessions
+    state.stats=stats
+    state.notify('session')
+  })
+}
+
 export function savePlan(plan) {
   return commit([db.plans],()=>db.plans.put(plan),()=>{
     state.plan=plan
