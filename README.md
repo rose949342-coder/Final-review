@@ -1,5 +1,7 @@
 # 复习屿 · Final Review
 
+**[在线体验复习屿 ↗](https://rose949342-coder.github.io/Final-review/)**　无需安装或登录，打开即可使用。
+
 把讲义、练习题和历年试卷放进浏览器，从今天要练的知识点，一直安排到考前最后一天。
 
 [下载离线版](https://github.com/rose949342-coder/Final-review/raw/refs/heads/main/delivery/复习屿.html) · [观看 69 秒操作演示](https://github.com/rose949342-coder/Final-review/blob/main/delivery/操作演示.mp4) · [下载题库空表](https://github.com/rose949342-coder/Final-review/raw/refs/heads/main/delivery/教研模板/题库空表.csv)
@@ -8,7 +10,9 @@
 
 ## 从第一份资料开始
 
-下载 `复习屿.html`，用浏览器打开，点击「进入学习」。首次使用时学科和题库都是空的。打开「自由练习」或「诊断测评」，点击右上角的「资料导入」。
+打开在线版或下载的 `复习屿.html`，点击「进入学习」。首次使用时学科和题库都是空的。打开「自由练习」或「诊断测评」，点击右上角的「资料导入」。
+
+在线版与离线文件的学习记录分别保存在浏览器中。切换版本时，可在「数据管理」中导出学习备份，再到另一个版本导入。
 
 | 手里的资料 | 导入时选择 | 可以做什么 |
 | --- | --- | --- |
@@ -56,7 +60,7 @@ npm run build
 
 - `src/` 包含页面、资料解析、判分、学习计划和模型调用逻辑。
 - `tests/` 包含单元测试和隔离浏览器测试。构建后可在已安装 Chrome 的环境运行 `npm run test:browser` 和 `npm run test:review`。
-- `dist/` 是构建生成的静态站点，可部署至 HTTPS 静态托管服务。
+- `dist/` 是构建生成的静态站点。本站由 GitHub Pages 从 `gh-pages` 分支根目录发布。更新时，将 `dist/` 内的文件发布到该分支，并保留根目录的 `.nojekyll` 文件。
 - `delivery/` 提供离线单文件、操作演示和题库空表。下载整个仓库后，打开 `delivery/交付说明.html` 可查看完整使用说明。
 
 ## 致谢
