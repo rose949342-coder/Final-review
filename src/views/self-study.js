@@ -1,7 +1,7 @@
 import {state} from '../lib/store.js'
 import {icon,panelTitle,selectOptions} from '../lib/ui.js'
 import {practiceTypes} from '../lib/study.js'
-import {needsModel,modelNotice} from '../lib/items.js'
+import {gradingNotice} from '../lib/items.js'
 
 // 自测与自由练习复用答题页和本地作答记录，筛选只决定本次纳入的原题。
 export function selfStudyPanel() {
@@ -13,7 +13,7 @@ export function selfStudyPanel() {
   const kinds=[...new Set(cards.map(q=>q.type))].map(k=>[k,practiceTypes[k]])
   return `<section class="panel study-deck">
     ${panelTitle('原题自测','<small>'+cards.length+' 道原题</small>')}
-    <p class="small">集中练习未附答案的题和主观题。可保存进度，查看参考思路。${cards.some(needsModel)?modelNotice:''}</p>
+    <p class="small">集中练习未附答案的题和主观题。可保存进度，查看参考思路。${gradingNotice(cards)}</p>
     <div class="study-picker">
       <select id="card-chapter" aria-label="自测章节">${selectOptions([['','全部章节'],...chapters],'')}</select>
       <select id="card-kind" aria-label="自测题型">${selectOptions([['','全部题型'],...kinds],'')}</select>

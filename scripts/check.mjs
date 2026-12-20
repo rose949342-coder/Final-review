@@ -14,4 +14,4 @@ if(!file) {
   assert.equal(pack.example,false)
   for(const key of ['chapters','questions','cards','samples','papers'])assert.equal(pack[key]?.length||0,0)
 }
-console.log(`${file?pack.subject:'初始工作区'} · ${pack.chapters.length} 章 / ${topics.length} 个知识点 / ${q.size} 道原题 / 其中 ${[...q.values()].filter(needsModel).length} 道未附答案 / ${pack.papers.length} 套卷`)
+console.log(`${file?pack.subject:'初始工作区'} · ${pack.chapters.length} 章 / ${topics.length} 个知识点 / ${q.size} 道原题 / 其中 ${[...q.values()].filter(needsModel).length} 道需模型判分 / ${pack.papers.length} 套卷`)

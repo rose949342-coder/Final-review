@@ -56,7 +56,7 @@ export function recent(sessions,limit=3) {
     const r=result(state.index,s)
     return `<a href="#/${sessionPath(s)}" class="recent-row">
       <span class="mini-icon ${s.kind}">${icon(s.kind==='exam'?'ClipboardCheck':s.kind==='wrong'?'BookMarked':'PenLine',17)}</span>
-      <div><strong>${h(s.title)}</strong><small>${timeText(s.updatedAt)}　${s.finishedAt ? (s.kind==='exam'?r.score+' 分':'答对 '+r.correct+' / '+r.total+' 题') : '已答 '+r.answered+' / '+r.total+' 题'}</small></div>
+      <div><strong>${h(s.title)}</strong><small>${timeText(s.updatedAt)}　${s.finishedAt ? (s.kind==='exam'?r.score+' 分':r.partial?'已答得分率 '+r.earnedRate+'%':'答对 '+r.correct+' / '+r.total+' 题') : '已答 '+r.answered+' / '+r.total+' 题'}</small></div>
       <span class="more">${s.finishedAt?'查看':'继续'}${icon('ChevronRight',14)}</span></a>`
   }).join('')}</div>`:`<div class="mini-empty">${icon('History',23)}<span>练习和测评的记录会保存在这里。</span></div>`
 }

@@ -9,8 +9,17 @@ export function questionKind(row) {
 }
 export const textEntry=q=>q.type==='written'||q.type==='blank'
 export const manyChoices=q=>q.type==='multiple'||q.type==='choice'
-export const needsModel=q=>q.answer.length===0
-export const modelNotice='未附答案的题，答案和评分由大模型决定，结果仅供参考。'
+export const needsModel=q=>q.type==='written'||q.answer.length===0
+export const hasReference=q=>q.type==='written'&&q.answer.length>0
+export const missingNotice='未附答案的题，答案和评分由大模型决定，结果仅供参考。'
+export const writtenNotice='主观题参考答案来自原文，评分由大模型根据语义和得分点决定，结果仅供参考。'
+export const modelNotice='未附答案的题，答案和评分由大模型决定。主观题附有参考答案时，评分由大模型根据语义和得分点决定。结果仅供参考。'
+
+export function gradingNotice(questions) {
+  const supplied=questions.some(hasReference)
+  const missing=questions.some(q=>!q.answer.length)
+  return supplied?(missing?modelNotice:writtenNotice):missing?missingNotice:''
+}
 
 // 老备份把无答案题和主观题存放在 cards 中。读取时只建一次索引，不复制进正式答案库。
 export function cardQuestion(row) {

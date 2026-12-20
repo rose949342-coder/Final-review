@@ -22,7 +22,7 @@ export function planPage(mode,id) {
 function formPage(session) {
   const {index,plan}=state
   const today=dateKey()
-  const {score,total,answered}=result(index,session)
+  const {score,total,answered,partial}=result(index,session)
   const old=plan?.options
   const options={
     examDate:old?.examDate>today?old.examDate:addDays(today,28),
@@ -51,7 +51,8 @@ function formPage(session) {
         ${panelTitle('计划预览')}
         <div class="row"><span>依据测评</span><a class="link" href="#/report/${session.id}">${h(session.title)}</a></div>
         <div class="row"><span>诊断成绩</span><strong>${score} 分</strong></div>
-        ${answered<total?`<p class="small">有 ${total-answered} 道题未答。安排复习时，这部分按待验证处理，优先复习实际答错的知识点。</p>`:''}
+        ${partial?`<p class="small">本次有 ${partial} 道题部分得分。各知识点的失分比例会影响复习顺序。</p>`:''}
+        ${answered<total?`<p class="small">有 ${total-answered} 道题未答，暂按待验证处理。</p>`:''}
         <div id="plan-estimate" aria-live="polite"></div>
         <p class="small">每 7 天为一周，最后一周按剩余天数折算，考试当天不排任务。</p>
         <button type="submit" class="btn primary block">生成学习计划${icon('ArrowRight',17)}</button>

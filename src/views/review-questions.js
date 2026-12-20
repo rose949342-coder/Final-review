@@ -118,11 +118,11 @@ export function reviewControls(preview) {
   const types=[...new Set(rows.map(q=>q.type).filter(Boolean))]
   const warnings=rows.filter(problem).length
   return `<div class="line-title"><h3>核对原题</h3><span id="check-summary" role="status"></span></div>
-    <p class="small"><span id="tag-summary"></span>点击题干展开选项。已有答案的题在本机判分。题干和选项相同的原题只收录一次。</p>
+    <p class="small"><span id="tag-summary"></span>点击题干展开选项。已有答案的客观题在本机判分。题干和选项相同的原题只收录一次。</p>
     ${tagControls(preview,config)}
     <div class="study-choice" hidden>
       <label class="check"><input type="checkbox" id="keep-cards" ${preview.keepCards?'checked':''}>保留未附答案的题和主观题，可自测、练习和组卷</label>
-      <small id="card-summary"></small><small>${modelNotice}提交判分时才发送作答。</small>
+      <small id="card-summary"></small><small>${modelNotice}提交判分时才发送作答，主观题会附上已有的参考答案。</small>
     </div>
     ${warnings?`<button class="flag-issues" type="button" data-review="issues">${icon('CircleAlert',15)}${warnings} 道题的选项或原文需要核对，点击查看</button>`:''}
     ${past?'<button type="button" class="link" data-review="reuse" hidden></button>':''}
@@ -180,7 +180,7 @@ function showIssue(row,box,keep) {
     boxInput.checked=!!keep&&!row.skipStudy
   }
   msg.classList.toggle('self-text',card)
-  msg.textContent=card?(row.selfOnly?'主观题':'未附答案')+(keep&&!row.skipStudy?(row.rawAnswer.trim()?' · 本机按原文比对':' · 作答后由模型判分'):' · 暂不导入'):row.issue?(row.note||row.issue)+'，此题暂不导入。':''
+  msg.textContent=card?(row.selfOnly?'主观题':'未附答案')+(keep&&!row.skipStudy?(row.rawAnswer.trim()?' · 模型参照原文按得分点评分':' · 作答后由模型判分'):' · 暂不导入'):row.issue?(row.note||row.issue)+'，此题暂不导入。':''
 }
 function updateSummary(preview) {
   const rows=preview.questions
@@ -202,7 +202,7 @@ function updateSummary(preview) {
     reuse.textContent=`沿用本学科 ${matches.length} 道相同原题的已核对答案`
   }
   const note=$('#card-summary')
-  if(note)note.textContent=(preview.keepCards?'已保留 ':'可保留 ')+cards+' 道。原文附有参考答案的主观题按原文比对。'
+  if(note)note.textContent=(preview.keepCards?'已保留 ':'可保留 ')+cards+' 道。主观题可以获得部分分。'
   $('#save-doc').disabled=!!preview.sending||!count&&!(preview.keepCards&&cards)
   const tool=$('#suggest-note')
   tool.hidden=!pending

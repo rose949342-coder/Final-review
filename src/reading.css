@@ -43,12 +43,48 @@
 .card-reading>small {margin-left:0}
 .feedback p,.review-detail .pre,.card-reading,.explanation-refs,.quiz-notice,.option>span:nth-child(2) {overflow-wrap:anywhere;min-width:0}
 .review-detail .actions {flex-wrap:wrap}
+.review-detail .written-comparison {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
+.written-comparison b {display:block;margin-top:5px;line-height:1.8;font-weight:500}
+.written-comparison .pre {font-size:14px;font-weight:600}
+.review-detail .rubric ol {padding:0}
+.review-detail .rubric li {padding-left:0}
+.review-detail .rubric li p {margin-top:5px}
+.feedback .point-total {white-space:nowrap}
+@media(min-width:501px) and (max-width:760px) {
+  .review-detail .written-comparison {grid-template-columns:1fr;gap:12px}
+}
 .review-question>.link {margin-right:18px}
 .quiz-notice {margin:0 0 20px;border-left:3px solid var(--accent);scroll-margin-top:18px}
 .quiz-notice p {margin:10px 0 16px;line-height:1.8}
 .quiz-notice .actions {justify-content:flex-end;flex-wrap:wrap}
 .quiz-notice:has(.pause-time) {text-align:center;padding:56px 20px}
 .quiz-layout[inert] {opacity:.58}
+.score-source p+p {margin-top:4px}
+.legend i.partial,.number-cell.partial {color:#663e12;background:#f8dba6;border-color:#d9a352}
+.partial-text,.feedback.partial .actions>strong {color:var(--amber)}
+.feedback.partial {background:#fff8e9;border-color:#eddbb8}
+.rubric {margin:16px 0;padding:0 16px;color:var(--copy);background:var(--sheet);border:1px solid var(--line);border-radius:7px;overflow-wrap:anywhere}
+.rubric-head {display:flex;align-items:baseline;justify-content:space-between;gap:5px 12px;flex-wrap:wrap;color:var(--ink);padding:12px 0 9px}
+.rubric-head>b {font:700 17px/1.5 var(--song)}
+.point-total,.point-value {font-variant-numeric:tabular-nums;white-space:nowrap}
+.rubric .point-total strong {display:inline;font:600 23px/1.25 var(--num);color:var(--accent)}
+.rubric ol {padding:0;margin:0;list-style:none}
+.rubric li {border-top:1px solid var(--rule);padding:13px 0}
+.rubric li p {margin:5px 0 0 29px;color:var(--copy);font-size:14px;line-height:1.75}
+.point-line {display:grid;grid-template-columns:21px minmax(0,1fr) auto;gap:3px 8px;align-items:baseline;font-size:14px}
+.point-line>span:first-child {font:italic 15px/1.4 var(--type);color:var(--muted)}
+.point-line>b {color:var(--ink);white-space:pre-wrap}
+.point-value {font-weight:600;color:var(--green)}
+.point-part .point-value {color:var(--amber)}
+.point-missed .point-value {color:var(--red)}
+@media(max-width:500px) {
+  .rubric {padding-inline:11px}
+  .review-detail .written-comparison {grid-template-columns:1fr;gap:11px}
+  .written-comparison b {margin-top:2px}
+  .point-line {grid-template-columns:20px minmax(0,1fr)}
+  .point-value {grid-column:2;white-space:normal}
+  .rubric li p {margin-left:28px}
+}
 @media(max-width:960px){
   .reading-layout {grid-template-columns:minmax(0,1fr) 220px;gap:20px}
   .open-lesson .lesson-steps p {font-size:16px}

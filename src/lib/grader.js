@@ -1,8 +1,8 @@
 import {settings,ready,request} from './model.js'
 import {state} from './store.js'
-import {awaitingGrade,gradeBatches,gradingPrompt,readGrades} from './grading.js'
+import {awaitingGrade,gradeBatches,promptFor,readGrades} from './grading.js'
 
-// 分批只发已作答的无答案原题。一批中可确认的结果先存入答卷，整卷确认前不写入成绩。
+// 分批只发已作答的主观题和未附答案的客观题。一批中可确认的结果先存入答卷，整卷确认前不写入成绩。
 export async function gradeMissing(session,only,signal,save,notify) {
   const {index,active}=state
   const pending=awaitingGrade(index,session,only)
@@ -20,7 +20,7 @@ export async function gradeMissing(session,only,signal,save,notify) {
     current()
     notify(batch+1,packets.length,packet.questions.length)
     const raw=await request(config,[
-      {role:'system',content:gradingPrompt},
+      {role:'system',content:promptFor(packet)},
       {role:'user',content:JSON.stringify(packet)}
     ],signal)
     current()

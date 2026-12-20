@@ -2,6 +2,7 @@ import {state,studyOrigin} from '../lib/store.js'
 import {h,icon,duration,panelTitle,qTags,bar,back,badge,empty} from '../lib/ui.js'
 import {pages} from '../lib/pages.js'
 import {profile,result,pad} from '../lib/study.js'
+import {missingNotice,writtenNotice,modelNotice} from '../lib/items.js'
 import {reviewDetail} from './practice.js'
 import {insight} from './insight.js'
 import {reportInput} from '../lib/insight-data.js'
@@ -48,10 +49,10 @@ function mastery(p) {
           <strong>${!c.count?'未覆盖':c.skipped===c.count?'未答':c.percent+'%'}${icon('ChevronDown',13)}</strong>
         </button>${bar(c.percent||0,c.percent<60?'low':'')}</div>`).join('')}</div>
     </div>
-    <p class="small">按各章答对题数占出题数计算，未答计入分母。整章未答或未覆盖时，暂不判断掌握情况。</p>
+    <p class="small">按每章各题的平均得分率计算，部分得分计入，未答按零分计算。整章未答或未覆盖时，暂不判断掌握情况。</p>
     <details class="topic-details" id="chapter-details"><summary>查看全部知识点（${p.topics.length}）</summary>
     <button type="button" class="link all-topics" hidden>显示全部知识点</button>
-    ${p.topics.map(t=>`<div class="mastery-row" data-chapter="${t.ci}"><span>${h(t.name)}</span><small>${!t.count?'未覆盖':t.skipped===t.count?'未答 · '+t.count+' 题':`${t.correct} / ${t.count} 题　${t.percent}%${t.skipped?'（未答 '+t.skipped+'）':''}`}</small>
+    ${p.topics.map(t=>`<div class="mastery-row" data-chapter="${t.ci}"><span>${h(t.name)}</span><small>${!t.count?'未覆盖':t.skipped===t.count?'未答 · '+t.count+' 题':`${t.partial?`${t.count} 题，部分得分 ${t.partial} 题`:`${t.correct} / ${t.count} 题`}　${t.percent}%${t.skipped?'（未答 '+t.skipped+'）':''}`}</small>
        ${topicButton(t)}</div>`).join('')}</details>
   </section>`
 }
@@ -87,7 +88,7 @@ export function reviewRows(p,filter='all',marks=[],page=0) {
   if(!rows.length) return empty('CheckCheck','此分类下没有题目','可以切换到「全部」回看其他题目。')
   return pages('reviews',rows,page,20,visible=>visible.map(row=>`<details class="review-question">
     <summary><span class="index-num">${pad(row.i+1)}${flagged.has(row.i)?'<span class="review-flag" aria-label="已标记">'+icon('Bookmark',14)+'</span>':''}</span><span class="pre">${h(row.question.stem)}</span>
-      ${!row.answered?badge('未答'):row.correct?badge('正确','green'):badge('答错','red')}${icon('ChevronDown',16)}</summary>
+      ${!row.answered?badge('未答'):row.partial?badge('部分得分'):row.correct?badge('正确','green'):badge('答错','red')}${icon('ChevronDown',16)}</summary>
     ${qTags(row.question,row.topic)}${reviewDetail(row.question,row.a)}
     <button class="link" data-act="explain-topic" data-key="${row.topic.id}">知识点解析${icon('ChevronRight',16)}</button>
     <button class="link" data-act="topic" data-key="${row.topic.id}">练习此知识点${icon('ChevronRight',16)}</button>
@@ -98,15 +99,20 @@ export function reportPage(s) {
   const p=exam?profile(state.index,s):result(state.index,s)
   const origin=studyOrigin(s)
   const unseen=p.total-p.answered
-  const gradedByModel=p.rows.filter(r=>r.a?.verdict).length
+  const byModel=p.rows.filter(r=>r.a?.verdict)
+  const supplied=byModel.filter(r=>r.a.verdict.fromReference).length
+  const notice=supplied?(supplied===byModel.length?writtenNotice:modelNotice):missingNotice
+  const scoredByPoints=byModel.some(r=>r.a.verdict.points)
+  const oldWritten=p.rows.some(r=>r.graded&&r.question.type==='written'&&!r.a.verdict)
+  const incorrectLabel=p.partial?'未满分':'答错'
   const recommended=exam?p.weak.slice(0,3):[]
   const existing=state.plan?.sessionId===s.id
   const output=exam?`<div class="cols report-grid">
     ${mastery(p)}
     <div class="stack">
       <section class="panel advice">${panelTitle('下一步建议')}
-      <p>${p.weak.length?`本次答错的题涉及 ${p.weak.length} 个知识点，建议先练下面的内容。`:!p.answered?'本次没有作答，暂时无法判断薄弱点。':unseen?'已答部分没有错题。':'本次测评覆盖的知识点全部答对了，可以通过综合练习巩固。'}${unseen&&p.answered?'还有 '+unseen+' 道题未答，建议补做后再判断掌握情况。':''}</p>
-      ${recommended.map(t=>`<div class="row focus"><div><strong>${h(t.name)}</strong><small>答对 ${t.correct} / ${t.count} 题</small></div>
+      <p>${p.weak.length?`本次未得满分的题涉及 ${p.weak.length} 个知识点，建议先练下面的内容。`:!p.answered?'本次没有作答，暂时无法判断薄弱点。':unseen?'已答部分没有错题。':'本次测评覆盖的知识点全部答对了，可以通过综合练习巩固。'}${unseen&&p.answered?'还有 '+unseen+' 道题未答，建议补做后再判断掌握情况。':''}</p>
+      ${recommended.map(t=>`<div class="row focus"><div><strong>${h(t.name)}</strong><small>${t.partial?`得分率 ${t.percent}% · ${t.partial} 题部分得分`:`答对 ${t.correct} / ${t.count} 题`}</small></div>
         <button data-act="topic" data-key="${t.id}" class="mini-btn">练习</button></div>`).join('')}
         <a href="#/plan/${existing?'current':'new/'+s.id}" class="btn primary block">${icon('CalendarDays',17)}${existing?'查看学习计划':'制定学习计划'}</a>
       </section>
@@ -123,16 +129,20 @@ export function reportPage(s) {
         ${exam?`<a class="btn primary sm" href="#/plan/${existing?'current':'new/'+s.id}">${existing?'查看学习计划':'制定学习计划'}${icon('ArrowRight',16)}</a>`:''}
       </div></div>
       <div class="score-row">
-        <div class="score"><strong>${exam?p.score:p.graded?p.accuracy+'%':'—'}</strong><small>${exam?'总分 / 100':'已答正确率'}</small></div>
-        <div><strong class="text-green">${p.correct}</strong><small>答对</small></div>
-        <div><strong class="text-red">${p.wrong}</strong><small>答错</small></div>
+        <div class="score"><strong>${exam?p.score:p.graded?p.earnedRate+'%':'—'}</strong><small>${exam?'总分 / 100':scoredByPoints?'已答得分率':'已答正确率'}</small></div>
+        <div><strong class="text-green">${p.correct}</strong><small>${p.partial?'满分题':'答对'}</small></div>
+        <div><strong class="text-red">${p.wrong}</strong><small>${incorrectLabel}</small></div>
         <div><strong>${unseen}</strong><small>未答</small></div>
         <div><strong>${duration(s.duration)}</strong><small>用时</small></div>
       </div>
-      ${gradedByModel?`<div class="score-source">${icon('Info',17)}<p>本次有 ${gradedByModel} 道题的答案和评分由大模型决定，结果仅供参考。展开下方题目可查看参考答案和评分依据。</p></div>`:''}
+      ${byModel.length?`<div class="score-source">${icon('Info',17)}<div>
+        <p>本次有 ${byModel.length} 道题由大模型判分。${notice}</p>
+        ${scoredByPoints?`<p>${p.partial?'其中 '+p.partial+' 道部分得分，已计入成绩并收录到错题本。':''}每题等权，按${exam?'全卷':'已答题'}平均得分率计算。展开题目可查看各得分点和依据。</p>`:''}
+      </div></div>`:''}
+      ${oldWritten?'<p class="small">旧版已在本机判分的主观题保留当时的成绩，重练时将由个人模型评分。</p>':''}
     </section>${output}
     <section class="panel review-list">${panelTitle('逐题解析',`<div class="tabs" id="review-tabs">
-      ${[['all','全部',p.total],['wrong','答错',p.wrong],['skip','未答',unseen],...(s.marks.length?[['mark','标记',s.marks.length]]:[])].map(([key,title,count])=>`<button data-act="review-filter" data-key="${key}" aria-pressed="${key==='all'}" class="${key==='all'?'active':''}">${title} ${count}</button>`).join('')}</div>`)}
+      ${[['all','全部',p.total],['wrong',incorrectLabel,p.wrong],['skip','未答',unseen],...(s.marks.length?[['mark','标记',s.marks.length]]:[])].map(([key,title,count])=>`<button data-act="review-filter" data-key="${key}" aria-pressed="${key==='all'}" class="${key==='all'?'active':''}">${title} ${count}</button>`).join('')}</div>`)}
       <div id="review-rows">${reviewRows(p,'all',s.marks)}</div>
     </section>`
 }

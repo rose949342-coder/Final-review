@@ -27,7 +27,7 @@ export function generatePlan(index,session,options,start=dateKey(),scope=null,sc
   const foundation=levels.indexOf(level)
   const weights=pool.map(t=>{
     // 新计划中，未作答与未覆盖同权。旧备份按原顺序恢复，保证打卡仍对应原任务。
-    const deficit=!t.count ? .45 : scheduleVersion===1?(100-t.percent)/100:(t.wrong+.45*t.skipped)/t.count
+    const deficit=!t.count ? .45 : scheduleVersion===1?(100-t.percent)/100:(t.count-t.skipped-t.credit+.45*t.skipped)/t.count
     const factor=template.focus*(1+gap)
     return (0.45+factor*deficit*2+(2-foundation)*.12/(1+t.ci))*t.weight
   })
@@ -52,7 +52,7 @@ export function generatePlan(index,session,options,start=dateKey(),scope=null,sc
       const day=offset+Math.floor(i*length/count)
       const cycle=visits[j]++
       const review=days>2 && day>=days*.82
-      const allWrong=scheduleVersion===1?t.percent===0:t.wrong>0&&t.correct===0
+      const allWrong=scheduleVersion===1?t.percent===0:t.wrong>0&&t.credit===0
       const action=review ? 2 : cycle===0 && (foundation===0||allWrong) ? 0 : cycle%3===2 ? 2 : 1
       tasks.push({
         day:addDays(start,day),topicId:t.id,

@@ -128,7 +128,7 @@ try {
   await sleep(1700)
   await click('[name=kind][value=exercise] + span')
   await sleep(740)
-  note('导入原题后，有答案的在本机比对。未附答案的题可用个人模型判分。')
+  note('有答案的客观题在本机比对。主观题由大模型参照原文，按语义和得分点评分。')
   await click('.format-help summary')
   await sleep(2700)
   await click('.format-help summary')

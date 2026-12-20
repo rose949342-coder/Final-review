@@ -1,4 +1,4 @@
-import {cardQuestion,usableCard,textEntry,needsModel} from './items.js'
+import {cardQuestion,usableCard,textEntry,needsModel,hasReference} from './items.js'
 export const types = { single:'单选题', multiple:'多选题', boolean:'判断题', blank:'填空题' }
 export const practiceTypes={...types,choice:'选择题（未分单多选）',written:'主观题'}
 export const typeName=q=>q.type==='written'&&q.originalType&&q.originalType!=='自测题'?q.originalType:practiceTypes[q.type]
@@ -39,7 +39,7 @@ export function hasValue(value) {
   return Array.isArray(value) && value.length > 0 && normalize(value[0]) !== ''
 }
 export function isCorrect(q, value) {
-  if (!hasValue(value)) return false
+  if (!hasValue(value)||q.type==='written') return false
   if (textEntry(q)) return q.answer.some(a=>normalize(a) === normalize(value[0]))
   return value.length === q.answer.length && q.answer.every(a=>value.includes(a))
 }
@@ -49,37 +49,52 @@ export function answerText(q,value) {
   return [...value].sort().map(i=>q.type==='boolean'?q.options[i]:String.fromCharCode(65+i)).join('、')
 }
 // 模型只评本次作答。以后补齐原文答案也不能覆写已经获得的评分。
-export const correctFor=(q,a)=>a?.verdict?.correct??isCorrect(q,a?.value)
-export const referenceText=(q,a)=>a?.verdict?.answer||(needsModel(q)?'未附答案':answerText(q,q.answer))
+export function correctFor(q,a) {
+  if(a?.verdict)return a.verdict.correct
+  // 上一版已确认的主观题按当时的规则回看。未判分和新提交的主观题不能走本地比对。
+  if(q.type==='written')return !!a?.gradedAt&&hasValue(a.value)&&q.answer.some(v=>normalize(v)===normalize(a.value[0]))
+  return isCorrect(q,a?.value)
+}
+export const referenceText=(q,a)=>a?.verdict?.answer||(q.answer.length?answerText(q,q.answer):'未附答案')
+export const partialCredit=a=>!!a?.verdict?.points&&a.verdict.earned>0&&a.verdict.earned<a.verdict.max
+export const pointFraction=v=>Math.round(v.earned*100)/Math.round(v.max*100)
 // 交卷前补齐原文答案时，保留作答，撤下未入账的临时评分。已判分的记录维持原样。
 export function reconcileDraft(index,session) {
   if(session.finishedAt)return session
   let answers
   for(const [i,a] of session.answers.entries()){
-    if(!a?.verdict||a.gradedAt||needsModel(index.q.get(session.ids[i])))continue
+    if(!a?.verdict||a.gradedAt)continue
+    const q=index.q.get(session.ids[i])
+    if(needsModel(q)&&(!hasReference(q)||a.verdict.fromReference))continue
     answers||=session.answers.slice()
     answers[i]={value:a.value,gradedAt:null}
   }
   return answers?{...session,answers}:session
 }
 export function result(index,session) {
-  let correct=0,answered=0,graded=0
+  let correct=0,answered=0,graded=0,partial=0,credit=0
   const rows=session.ids.map((id,i)=>{
     const question=index.q.get(id)
     const a=session.answers[i]
     const filled=hasValue(a?.value),marked=Boolean(a?.gradedAt)
     const right=marked&&correctFor(question,a)
+    const part=marked&&partialCredit(a)
+    const earned=right?1:part?pointFraction(a.verdict):0
+    credit+=earned
+    if(part)partial++
     if(filled)answered++
     if(marked)graded++
     if(right)correct++
-    return {question,topic:index.byTopic.get(question.topicId),answered:filled,graded:marked,correct:right,i,a}
+    return {question,topic:index.byTopic.get(question.topicId),answered:filled,graded:marked,correct:right,partial:part,earned,i,a}
   })
   const total=rows.length
-  return {rows,total,correct,wrong:graded-correct,answered,graded,score:ratio(correct,total),accuracy:ratio(correct,graded)}
+  // 未满分的作答进入复习范围，保留它实际取得的分数。未答仅在整卷分母中占位。
+  return {rows,total,correct,partial,wrong:graded-correct,answered,graded,
+    score:ratio(credit,total),earnedRate:ratio(credit,graded),accuracy:ratio(correct,graded)}
 }
 export function profile(index,session) {
   const stats=result(index,session)
-  const measure=item=>({...item,correct:0,count:0,wrong:0,skipped:0,percent:null})
+  const measure=item=>({...item,correct:0,count:0,wrong:0,partial:0,credit:0,skipped:0,percent:null})
   const topics=index.topics.map(measure)
   const chapters=index.chapters.map(measure)
   const byId=new Map(topics.map(t=>[t.id,t]))
@@ -90,9 +105,12 @@ export function profile(index,session) {
     const outcome=!row.answered?'skipped':row.correct?'correct':'wrong'
     topic[outcome]++
     chapter[outcome]++
+    topic.credit+=row.earned
+    chapter.credit+=row.earned
+    if(row.partial){topic.partial++;chapter.partial++}
   }
-  for(const item of topics)if(item.count)item.percent=ratio(item.correct,item.count)
-  for(const item of chapters)if(item.count)item.percent=ratio(item.correct,item.count)
+  for(const item of topics)if(item.count)item.percent=ratio(item.credit,item.count)
+  for(const item of chapters)if(item.count)item.percent=ratio(item.credit,item.count)
   const weak=topics.filter(t=>t.wrong>0).sort((a,b)=>a.percent-b.percent||b.count-a.count)
   return {...stats,topics,chapters,weak}
 }

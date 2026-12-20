@@ -1,8 +1,9 @@
 // 只构造所选功能需要的字段，不包含服务端地址、Key、文件名或整份记录。
 export function reportInput(index,report) {
   const {total,answered,correct,wrong,score}=report
-  return {subject:index.content.subject,score,maxScore:100,totalQuestions:total,answered,correct,wrong,skipped:total-answered,
-    topics:report.topics.filter(t=>t.count).map(({name,correct,count,wrong,skipped})=>({name,correct,count,answered:count-skipped,wrong,skipped}))}
+  return {subject:index.content.subject,score,maxScore:100,totalQuestions:total,answered,correct,wrong,skipped:total-answered,...(report.partial?{partial:report.partial}:{}),
+    topics:report.topics.filter(t=>t.count).map(({name,correct,count,wrong,skipped,partial,percent})=>
+      ({name,correct,count,answered:count-skipped,wrong,skipped,...(partial?{partial,percent}:{})}))}
 }
 // 明确标为分数的数值必须与本地百分制成绩一致。题数比不作成绩处理。
 export function validReportNumbers(lines,body) {

@@ -9,7 +9,7 @@ import {dataBoundary as boundary,makePackets,readerPrompt,withContext,applyReadi
 const prompts={
   card:'这是一道自测原题。先概括解决思路，再分步骤解释关键概念、依据和推导，最后给出参考要点。若没有原始参考答案，请注明这是模型建议。若题目信息不足，指出缺少的条件。不得补题、改写选项、打分或判断学生对错。',
   topic:'讲解指定学科的一个知识点。若有考试重点，先明确复习范围，再结合教案讲清理解和应用；只有教案时以教案为主；没有教案时用专业知识讲解。区分原文信息和补充说明，不虚构教材或考试要求。按核心概念、适用条件与方法、易错点、复习建议分段。不要出练习题。',
-  solution:'只讲解这道已答错的原题。先指出考点和已知条件，再从关键依据开始逐步推理，列出必要中间过程，说明我的回答错在哪里，最后给出核对方法。结合提供的教案和考试重点。遇到参考答案疑误要说明，不能修改判分，禁止另编题。',
+  solution:'只讲解这道未得满分的原题。如果有得分点明细，先肯定已有步骤，再说明还缺哪些要点。先指出考点和已知条件，再从关键依据开始逐步推理，列出必要中间过程，说明我的回答错在哪里，最后给出核对方法。结合提供的教案和考试重点。遇到参考答案疑误要说明，不能修改判分，禁止另编题。',
 }
 const msg=(system,payload)=>[{role:'system',content:system},{role:'user',content:JSON.stringify(payload)}]
 const strip=raw=>typeof raw==='string'?raw.trim().replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}$/,''):''
@@ -75,8 +75,10 @@ export function teachingContext(topic,wrong,config=settings(),card) {
     const q=state.index.q.get(wrong.id)
     body.question={stem:q.stem,options:q.options,reference:referenceText(q,wrong.wrong),
       mine:answerText(q,wrong.wrong.value),explanation:q.explanation,
-      referenceSource:wrong.wrong.verdict?'上次模型判分的参考答案，需要核对':q.answerSource==='model'?'已采用的模型建议，需独立核对':'导入时核对的答案'}
+      referenceSource:wrong.wrong.verdict?.fromReference?'导入时提供的参考答案':wrong.wrong.verdict?'上次模型判分的参考答案，需要核对':q.answerSource==='model'?'已采用的模型建议，需独立核对':'导入时核对的答案'}
   }
+  const points=wrong?.wrong.verdict?.points
+  if(points)body.question.points=points.map(({point,earned,max})=>({point,earned,max}))
   if(card)body.question={type:card.type,stem:card.stem,options:card.options,reference:card.reference,explanation:card.explanation}
   const prompt=boundary+prompts[kind]+'请用简体中文，纯文本分步说明，不用 Markdown。输出 JSON {"lines":["第一段","第二段"]}，每一段讲一个步骤。'
   const budget=Math.max(0,config.maxChars-prompt.length-JSON.stringify(body).length-220)

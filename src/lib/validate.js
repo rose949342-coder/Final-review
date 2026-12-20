@@ -135,9 +135,14 @@ function validateSession(s,p,index) {
     ),p+'回答')
     const gradedAt=a.gradedAt==null ? null : time(a.gradedAt,p+'判分时间')
     ensure((!ended||gradedAt)&&(kind!=='exam'||ended||!gradedAt),p+' 的判分状态冲突。')
-    const verdict=a.verdict==null?null:parseVerdict(variant,value,a.verdict)
+    const verdict=a.verdict==null?null:parseVerdict(variant,value,a.verdict,{saved:true})
     if(a.verdict!=null)ensure(verdict&&(needsModel(q)||q.previousType||q.upgraded),p+' 模型评分无效。')
-    if(gradedAt&&needsModel(q))ensure(verdict,p+' 缺少模型评分。')
+    // 保留旧版有参考答案的主观题历史成绩，旧题库和答卷都无需迁移或重新请求模型。
+    if(gradedAt&&!q.answer.length)ensure(verdict,p+' 缺少模型评分。')
+    if(verdict?.points) {
+      ensure(a.verdict.earned===verdict.earned&&a.verdict.max===verdict.max&&a.verdict.correct===verdict.correct,p+' 得分点与评分冲突。')
+      ensure(verdict.fromReference||!q.answer.length||q.upgraded||q.previousType,p+' 参考答案来源不一致。')
+    }
     return {value,gradedAt,...(verdict?{verdict}:{})}
   })
   return {kind,ids,answers,...(kind==='practice'&&s.selfStudy===true?{selfStudy:true}:{}),title:str(s.title,p+'标题',400),paperId:kind==='exam'?s.paperId:null,

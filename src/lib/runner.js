@@ -2,7 +2,7 @@ import {state,saveSession,getSession,local} from './store.js'
 import {createSession,finish,result,hasValue,ratio,sessionPath} from './study.js'
 import {selectPractice,looseQuestions} from './courses.js'
 import {go,toast,icon,h,closeModal,duration} from './ui.js'
-import {manyChoices,needsModel,modelNotice} from './items.js'
+import {manyChoices,needsModel,gradingNotice,hasReference} from './items.js'
 import {awaitingGrade,gradeBatches} from './grading.js'
 import {gradeMissing} from './grader.js'
 import {settings,ready} from './model.js'
@@ -212,6 +212,8 @@ function confirmFinish(s) {
   const message=missing?`还有 ${missing} 道题未答。${exam?'未答题按 0 分计算。':'未答题不加入错题本。'}`:`已回答全部 ${r.total} 道题。`
   const config=settings()
   const title=exam?'确认交卷？':s.selfStudy?'结束本次自测？':'结束本次练习？'
+  const questions=pending.map(i=>state.index.q.get(s.ids[i]))
+  const notice=gradingNotice(questions)
   let setup=false,detail=''
   if(pending.length) {
     if(!ready(config)) {
@@ -220,7 +222,7 @@ function confirmFinish(s) {
     }else {
       try {
         const batches=gradeBatches(state.index,s,pending,config.maxChars).length
-        detail=`将向 ${h(config.model)} 发送 ${pending.length} 道题的题干、选项、知识点和你的作答。预计请求 ${batches} 次，服务商可能收费。`
+        detail=`将向 ${h(config.model)} 发送 ${pending.length} 道题的题干、选项、学科、知识点${questions.some(hasReference)?'、主观题参考答案':''}和你的作答。预计请求 ${batches} 次，服务商可能收费。`
       }catch(error) {
         setup=true
         detail=h(error.message)
@@ -230,7 +232,7 @@ function confirmFinish(s) {
   const target=setup?`<a class="btn primary sm" href="#/settings/model/quiz/${s.id}">去设置模型</a>`:
     `<button class="btn primary sm" data-act="confirm-finish" id="accept">${pending.length?'确认并提交判分':exam?'确认交卷':'确认结束'}</button>`
   showPrompt('finish',`<h2>${title}</h2><p>${message}${exam?'交卷后将生成掌握度报告，答案无法再修改。':'已填写但未确认的答案会一并判分。'}</p>
-    ${detail?`<p class="grading-copy">${modelNotice}${detail}</p>`:''}
+    ${detail?`<p class="grading-copy">${notice}${detail}</p>`:''}
     <div class="actions">${resumeButton('返回作答')}${target}</div>`)
 }
 export function cancelMarking() {
@@ -244,7 +246,7 @@ async function mark(s,only) {
   const pending=awaitingGrade(state.index,s,only)
   try {
     if(pending.length) {
-      showPrompt('grading',`<h2>正在判分</h2><p id="grading-status" role="status"></p><p class="grading-copy">${modelNotice}</p>
+      showPrompt('grading',`<h2>正在判分</h2><p id="grading-status" role="status"></p><p class="grading-copy">${gradingNotice(pending.map(i=>state.index.q.get(s.ids[i])))}</p>
         <button class="btn plain sm" data-act="stop-marking">停止并保留作答</button>`)
       await gradeMissing(s,only,controller.signal,async updates=>{
         if(!same())return

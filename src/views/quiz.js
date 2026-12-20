@@ -1,7 +1,8 @@
 import { state,studyOrigin } from '../lib/store.js'
 import {pages} from '../lib/pages.js'
-import {hasValue,correctFor,referenceText,ratio,pad} from '../lib/study.js'
-import {textEntry,manyChoices,needsModel} from '../lib/items.js'
+import {hasValue,correctFor,referenceText,ratio,pad,partialCredit} from '../lib/study.js'
+import {textEntry,manyChoices,needsModel,hasReference,writtenNotice,missingNotice} from '../lib/items.js'
+import {referenceLabel,scoreDetail} from './score-detail.js'
 import {settings,ready} from '../lib/model.js'
 import {choiceKey} from '../lib/grading.js'
 import { h,icon,duration,qTags,bar } from '../lib/ui.js'
@@ -15,9 +16,10 @@ export function answerPage(s,large,page=Math.floor(s.index/pageSize)) {
       const i=offset+j,a=s.answers[i]
       const answered=hasValue(a?.value),graded=!exam&&a?.gradedAt
       const correct=graded&&correctFor(state.index.q.get(id),a)
-      const mode=graded?(correct?'right':'incorrect'):answered?'answered':''
+      const partial=graded&&partialCredit(a)
+      const mode=graded?(correct?'right':partial?'partial':'incorrect'):answered?'answered':''
       const marked=marks.has(i)
-      const status=graded?(correct?'答对':'答错'):answered?'已答':'未答'
+      const status=graded?(correct?'答对':partial?'部分得分':'答错'):answered?'已答':'未答'
       return `<button data-act="jump" data-n="${i}" class="number-cell ${i>=999?'long-number ':''}${mode} ${marked?'flagged':''} ${i===s.index?'active':''}"
         ${i===s.index?'aria-current="step"':''} aria-label="第 ${i+1} 题${marked?'，已标记':''}，${status}">${i+1}</button>`
     }).join('')}</div>`)
@@ -26,7 +28,7 @@ function cardContent(s,r,large=false) {
   const exam=s.kind==='exam'
   return `${answerPage(s,large)}
   <div class="legend"><span><i></i>未答</span><span><i class="answered"></i>已答</span>
-  ${exam?'':'<span><i class="right"></i>答对</span><span><i class="incorrect"></i>答错</span>'}<span><i class="flagged"></i>标记</span></div>
+  ${exam?'':'<span><i class="right"></i>答对</span><span><i class="incorrect"></i>答错</span>'}${!exam&&s.answers.some(a=>a?.gradedAt&&partialCredit(a))?'<span><i class="partial"></i>部分得分</span>':''}<span><i class="flagged"></i>标记</span></div>
   ${s.ids.length>1?`<div class="card-links">
     <button class="link" data-act="find-open" ${r.total===r.answered?'disabled':''}>下一道未答题${icon('ChevronRight',14)}</button>
     <button class="link" data-act="find-mark" ${s.marks.length?'':'disabled'}>查看标记（${s.marks.length}）${icon('ChevronRight',14)}</button>
@@ -51,24 +53,27 @@ function options(s,q,a) {
 
 function modelInfo(q,s,a) {
   const locked=!!a?.gradedAt
-  if(!needsModel(q)&&!a?.verdict)return q.type==='written'&&!locked?'<p class="grading-copy">本题按原文参考答案比对，忽略全半角和首尾空格。请尽量按原文作答。</p>':''
+  if(locked&&!a.verdict)return q.type==='written'?'<p class="grading-copy">此题按旧版规则计分，保留当时的成绩。</p>':''
+  if(!needsModel(q)&&!a?.verdict)return ''
+  const supplied=locked?a.verdict.fromReference:hasReference(q)
   const config=settings()
   const info=locked?'':ready(config)?
-    `${s.kind==='exam'?'确认交卷时':'确认判分时'}，将把本题、知识点和作答发送给 ${h(config.model)}。`:
+    `${s.kind==='exam'?'确认交卷时':'确认判分时'}，将把本题、学科、知识点${supplied?'、原文参考答案':''}和作答发送给 ${h(config.model)}。`:
     `可先作答并保存，判分前请<a href="#/settings/model/quiz/${s.id}" class="link">设置个人模型</a>。`
-  return `<div class="model-grading">${icon('Info',16)}<p><b>答案和评分由大模型决定</b>，结果仅供参考。${info}</p></div>`
+  return `<div class="model-grading">${icon('Info',16)}<p><b>${supplied?writtenNotice:missingNotice}</b>${info}</p></div>`
 }
 function feedback(s,q,a) {
   const correct=correctFor(q,a)
-  const label=a.verdict?'模型参考答案':q.answerSource==='model'?'已采用的模型参考答案':'参考答案'
-  return `<div class="feedback ${correct?'ok':'bad'}" role="status">
-    <div class="actions"><strong>${icon(correct?'CircleCheck':'CircleX',19)}${correct?'回答正确':'回答错误'}</strong>
+  const partial=partialCredit(a)
+  const label=referenceLabel(q,a)
+  return `<div class="feedback ${correct?'ok':partial?'partial':'bad'}" role="status">
+    <div class="actions"><strong>${icon(correct?'CircleCheck':partial?'CircleAlert':'CircleX',19)}${correct?'回答正确':partial?'部分得分':'回答错误'}</strong>
       ${correct?'':'<a class="more" href="#/mistakes">已记入错题本</a>'}</div>
     <p class="pre">${label}　<b>${h(referenceText(q,a))}</b></p>
-    ${a.verdict?`<p class="pre"><b>评分依据　</b>${h(a.verdict.reason)}</p>`:''}
+    ${scoreDetail(a,false)}
     ${q.explanation?`<p class="pre"><b>原文解析　</b>${h(q.explanation)}</p>`:a.verdict?'':'<p class="small">原资料未附解析，可查看相关知识点。</p>'}
     <button class="link" data-act="explain-topic" data-key="${q.topicId}">知识点解析${icon('ChevronRight',15)}</button>
-    ${s.kind==='wrong'?`<details class="wrong-detail" data-id="${q.id}"><summary>查看上次错答的分步解题过程</summary><div class="solution" aria-live="polite"></div></details>`:''}</div>`
+    ${s.kind==='wrong'?`<details class="wrong-detail" data-id="${q.id}"><summary>查看上次作答的分步解题过程</summary><div class="solution" aria-live="polite"></div></details>`:''}</div>`
 }
 export function quizPage(s,card=false) {
   const r={total:s.ids.length,answered:0,graded:0}
@@ -128,8 +133,8 @@ export function quizPage(s,card=false) {
       <aside class="panel answer-side">
         <div class="panel-head"><h2>答题卡</h2><span class="small">已答 <span data-answered>${r.answered}</span> / ${r.total}</span></div>
         ${cardContent(s,r)}
-        <p class="small">${exam?'诊断测评在交卷后统一判分。':clickedCount?'未确认的作答会在结束时一并判分。':'答错的题会自动加入错题本。'}</p>
-        ${pendingModel?`<p class="paper-grading">本组有 ${pendingModel} 道题未附答案，作答后由个人模型判分。</p>`:''}
+        <p class="small">${exam?'诊断测评在交卷后统一判分。':clickedCount?'未确认的作答会在结束时一并判分。':'答错和部分得分的题会自动加入错题本。'}</p>
+        ${pendingModel?`<p class="paper-grading">本组有 ${pendingModel} 道题由个人模型判分。主观题可按得分点获得部分分。</p>`:''}
         <a class="btn plain block" href="#/${goBack}">保存并退出</a>
       </aside>`}
     </div>`

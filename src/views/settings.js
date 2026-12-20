@@ -44,7 +44,7 @@ function modelPanel() {
     ${c.profile!=='default'?'<button type="button" class="icon-btn text-red" data-act="remove-profile" aria-label="删除这份配置">'+icon('Trash2',17)+'</button>':''}</div>
     <label class="field"><span>配置名称</span><input name="profileName" required value="${h(activeProfile().name)}" maxlength="32"></label>
     <div class="row"><h2>模型辅助</h2><label class="switch"><input type="checkbox" name="enabled" role="switch" aria-label="开启模型辅助" ${c.enabled?'checked':''}><i></i></label></div>
-    <p class="small">开启后可识别资料、梳理知识点、评阅缺答案的原题和讲解错题。有答案的题在本机比对。</p>
+    <p class="small">开启后可识别资料、梳理知识点、评阅主观题和缺答案的题、讲解错题。有答案的客观题在本机比对。</p>
     ${c.model&&!ready({...c,enabled:true})?`<p class="warning-text">已保存模型名称，当前标签页没有可用 Key。请填写 Key${c.enabled?'':'、打开上方开关'}并保存。</p>`:c.model&&!c.enabled?'<p class="warning-text">已保存模型，当前辅助功能关闭。打开上方开关并保存后生效。</p>':''}
     <label class="field"><span>接口地址</span>
       <input type="url" required name="endpoint" placeholder="https://example.com/v1" value="${h(c.endpoint)}" maxlength="700" spellcheck="false">
@@ -71,8 +71,8 @@ function modelPanel() {
       <div class="stat-big"><b id="usage">—</b> / ${c.limit} 次</div>
       <p class="small">测试连接、失败请求和格式重试均计入次数。按本机日期重置，调用可能产生服务商费用。</p></section>
       <section class="panel rules">${panelTitle('发送哪些内容？')}
-        <p>导入时可选择发送文字片段和题干来识别学科。点击知识点解析，会发送相关教案和考试重点。展开错题解题过程，还会发送这道题、参考答案和上次错答。</p>
-        <p>确认模型判分时，只发送待评原题、知识点、所属学科和你的作答。答案和评分由大模型决定，结果仅供参考。每次最多 5 题。</p>
+        <p>导入时可选择发送文字片段和题干来识别学科。点击知识点解析，会发送相关教案和考试重点。展开错题解题过程，还会发送原题、参考答案、上次作答和得分点。</p>
+        <p>确认判分后，每次发送最多 5 道待评原题、相关学科、知识点和你的作答。主观题会一并发送已有的参考答案，评分由大模型根据语义和得分点决定。未附答案的题，答案和评分由大模型决定，结果仅供参考。</p>
         <p>报告和计划解读使用统计与周任务。重点归纳使用该份资料的文字。测试连接只发送测试提示。</p>
         <p>浏览器会直连指定地址。重复输入优先读取本地缓存。网络异常、格式不符或达到上限时保留本地结果。</p>
       </section>
