@@ -1,6 +1,7 @@
 // 保持原题的题干、选项、答案与分析模型的返回值分离。这里只有上传的文字和用户核对的答案。
 import { normalize } from './study.js'
 import {asType,questionKind,subjective} from './items.js'
+import {kindLabel,questionStarts,sectionLines} from './question-layout.js'
 export {questionKind} from './items.js'
 
 const letters='ABCDEFGHIJ'
@@ -75,11 +76,9 @@ function tableQuestions(rows) {
 
 const label=/【(?:知识点|考点|章节|单元|年份|难度|题型)[：:][^】\n]+】/gu
 const meta=/(?:^|[\s;；【])((?:知识点|考点|章节|单元|年份|难度|题型))\s*[：:]\s*([^\n;；】]*?)(?=\s+(?:知识点|考点|章节|单元|年份|难度|题型|题干|题目|答案|解析)\s*[:：]|[\n;；】]|$)/gu
-const qStart=/^[ \t　]*(?:第[ \t]*(\d{1,5})[ \t]*题[ \t]*[.、:：]?|[（(](\d{1,5})[)）]|(\d{1,5})(?:[.．](?!\d)|[、)）:：])|(?:题干|题目|问题)\s*[:：])[ \t　]*/gm
 const ansMarker=/(?:(?:^|\n)[ \t]*(?:参考作答|参考要点|答)[ \t]*[:：]|[【\[]\s*(?:参考|正确|标准)?答案\s*[】\]]\s*[：:]?|(?:参考|正确|标准)?答案\s*[：:]|(?:^|\n)[ \t]*(?:参考|正确|标准)?答案(?:[ \t]*(?:是|为)[ \t]*[：:]?|[ \t]+)(?=[A-JＡ-Ｊ0-9对错正确错误√×]))/i
 const expMarker=/(?:[【\[](?:答案)?(?:解析|详解|解答)[】\]]\s*[:：]?|(?:答案)?(?:解析|详解|解答)\s*[:：])/i
 const optMarker=/(?:^|[\s　]|(?<=[?？。;；:：)）]))(?:[（(]([A-JＡ-Ｊ])[)）]|([A-JＡ-Ｊ])(?:[.．、:：)）]))[ \t]*/gm
-const kindLabel=/^[【\[(（]\s*(单选题?|单项选择题?|多选题?|多项选择题?|判断题?|填空题?|是非题?|简答题|论述题|证明题|问答题|辨析题|计算题|分析题|名词解释|材料题|解答题|综合题|主观题|大题)\s*[】\])）]\s*/
 // 判断题在判分时才补齐固定的正误按钮，补齐前后的原题使用同一去重键。
 export function questionKey(row) {
   const options=!row.options.length&&questionKind(row)==='boolean'?['正确','错误']:row.options
@@ -97,7 +96,7 @@ export function forStudy(row) {
     (row.selfOnly||!row.problem&&!row.rawAnswer.trim())&&row.options.length<=10&&row.options.every(o=>o&&o.length<=3000&&!o.includes('〔嵌入对象〕')))
 }
 export function fallbackTopic(row) {
-  return row.chapter?.replace(/^第[〇零一二三四五六七八九十百\d]+(?:章|讲|单元|部分)\s*[、:：.]?\s*/,'').trim()||row.chapter||'综合应用'
+  return row.chapter?.replace(/^第[〇零一二三四五六七八九十百0-9０-９]+(?:章|讲|单元|部分)\s*[、:：.]?\s*/,'').trim()||row.chapter||'综合应用'
 }
 function metadata(source) {
   const data={}
@@ -186,9 +185,9 @@ function plainQuestion(text,number,defaults,key) {
 
 export function numberedAnswers(tail) {
   const keys=new Map()
-  const starts=[...tail.matchAll(/(?:^|[\s;；])(?:第\s*)?(\d{1,5})(?:题\s*[:：]?|[.．、)）:：])[ \t]*/g)]
+  const starts=[...tail.matchAll(/(?:^|[\s;；])(?:第\s*)?([0-9０-９]{1,5})(?:题\s*[:：]?|[.．](?![0-9０-９])|[、)）:：])[ \t]*/g)]
   for(const [i,m] of starts.entries()) {
-    const no=+m[1]
+    const no=Number(normalize(m[1]))
     const answer=tail.slice(m.index+m[0].length,starts[i+1]?.index).trim()
     keys.set(no,keys.has(no)?'':answer)
   }
@@ -215,15 +214,12 @@ export function applyAnswerKey(questions,text) {
   }
   return added
 }
-const answerHeader=/(?:^|\n)\s*(?:【)?(?:参考答案|答案汇总|答案表|标准答案|答案)(?:】)?\s*[:：]?\s*(?=(?:第\s*)?1(?:[.．](?!\d)|[、)）:：题]))/m
-function answerSheet(source) {
-  const split=source.match(answerHeader)
-  if(!split)return {source,keys:new Map()}
-  const keys=numberedAnswers(source.slice(split.index+split[0].length))
-  return {source:source.slice(0,split.index),keys}
-}
-const sectionLine=/^(?:第?[一二三四五六七八九十百\d]+[、.．）)节]\s*|[（(][一二三四五六七八九十\d]+[）)]\s*)?(单项选择题|单选题|多项选择题|多选题|填空题|判断题|是非题|名词解释|问答题|简答题|论述题|辨析题|计算题|分析题|证明题|材料题|解答题|综合题|主观题|大题)\s*(?:[（(].{0,130}[）)])?[：:]?$/
-const chapterLine=/^(?:第[〇零一二三四五六七八九十百\d]+(?:章|讲|单元|部分)[^\n。？！]{0,65}|(?:综合练习|综合测试|模拟试卷|模拟卷|单元练习|练习题)[（(][一二三四五六七八九十\d]+[）)])$/
+// 卷末答案可能从中途题号开始，或与最后一道题连在一行。小数不能充当答案表的题号。
+const keyTitle=/(?:^|(?<=[\s。；;？！)）]))【?(参考答案|答案汇总|答案表|标准答案|答案)】?(?:[ \t　]*[:：])?/
+const keyNumber=/(?:第[ \t　]*)?[0-9０-９]{1,5}(?:[.．](?![0-9０-９])|[、)）:：题])/
+const headerLine=new RegExp(keyTitle.source+String.raw`[ \t　]*(?=$|${keyNumber.source})`)
+const answerHeader=new RegExp(keyTitle.source+String.raw`\s*(?=${keyNumber.source})`,'g')
+const chapterLine=/^(?:第[〇零一二三四五六七八九十百0-9０-９]+(?:章|讲|单元|部分)[^\n。？！]{0,65}|(?:综合练习|综合测试|模拟试卷|模拟卷|单元练习|练习题)[（(][一二三四五六七八九十0-9０-９]+[）)])$/
 function sections(source) {
   const blocks=[]
   let defaults={},lines=[]
@@ -231,9 +227,8 @@ function sections(source) {
     if(lines.length)blocks.push({text:lines.join('\n'),defaults})
     lines=[]
   }
-  for(const line of source.split('\n')) {
+  for(const {line,kind} of sectionLines(source)) {
     const name=line.trim()
-    const kind=sectionLine.exec(name)?.[1]
     if(kind||chapterLine.test(name)) {
       if(!blocks.length)defaults={...defaults,...metadata(lines.join('\n'))}
       flush()
@@ -244,23 +239,18 @@ function sections(source) {
   return blocks
 }
 function readSection(source,section) {
-  const prose=subjective.test(section.题型||'')
-  // 排版用长串空格代替了换行。在数字小数点和序号之间作区分。
-  if(!prose)source=source.replace(/([^\s])[ \t　]{6,}(?=\d{1,5}[、．.](?!\d))/g,'$1\n')
-  let starts=[...source.matchAll(qStart)]
-  if(prose&&(starts.some(m=>!m[2])||starts[0]&&source.slice(0,starts[0].index).trim()))
-    starts=starts.filter(m=>!m[2])
+  const starts=questionStarts(source,section.题型)
   if(!starts.length) {
+    const prose=subjective.test(section.题型||'')
     const text=source.replace(/^(?:学科|科目|课程)\s*[:：][^\n]+\n?/gm,'').trim()
     if(text&&(prose||kindLabel.test(text)||/[＿_]{2,}/.test(text)||['blank','boolean'].includes(asType(section.题型||''))))return [plainQuestion(text,1,section)]
     return text.split(/\n\s*\n(?=[^\n])/).filter(s=>ansMarker.test(s)||s.search(optMarker)>=0).map((s,i)=>plainQuestion(s,i+1,section))
   }
   let defaults={...section,...metadata(source.slice(0,starts[0].index))}
   return starts.map((m,i)=>{
-    const number=Number(m[1]||m[2]||m[3]||i+1)
-    const text=source.slice(m.index+m[0].trimEnd().length,starts[i+1]?.index)
+    const text=source.slice(m.end,starts[i+1]?.index)
     const block=starts[i+1]?splitSection(text,defaults):{text,next:{}}
-    const row=plainQuestion(block.text,number,defaults)
+    const row=plainQuestion(block.text,m.number,m.type?{...defaults,题型:m.type}:defaults)
     defaults={...defaults,...block.next}
     return row
   })
@@ -287,26 +277,45 @@ function readQuestions(data) {
 }
 function splitAnswerSections(text) {
   const blocks=[]
-  let offset=0,start=0,hasKey=false
-  for(const line of text.split('\n')) {
-    if(hasKey&&chapterLine.test(line.trim())) {
-      blocks.push(text.slice(start,offset))
-      start=offset
+  let chapter='',lines=[],hasKey=false
+  for(const {line,kind} of sectionLines(text)) {
+    const title=chapterLine.test(line.trim())
+    if(hasKey&&(title||kind)) {
+      blocks.push(lines.join('\n'))
+      // 分节答案表只作用到下一节之前。同章内重启题号时仍要保留章名。
+      lines=kind&&chapter?[chapter]:[]
       hasKey=false
     }
-    if(/^(?:【)?(?:参考答案|答案汇总|答案表|标准答案|答案)(?:】)?\s*[:：]?\s*(?:$|(?:第\s*)?1(?:[.．](?!\d)|[、)）:：题]))/.test(line.trim()))hasKey=true
-    offset+=line.length+1
+    if(title)chapter=line
+    if(headerLine.test(line.trim()))hasKey=true
+    lines.push(line)
   }
-  blocks.push(text.slice(start))
+  blocks.push(lines.join('\n'))
   return blocks
 }
+function sectionRows(text) {
+  const rows=[]
+  for(const group of sections(text)) {
+    const part=readSection(group.text,group.defaults)
+    if(rows.length+part.length>10000)throw Error('一次最多核对一万道题，请拆分文件。')
+    rows.push(...part)
+  }
+  return rows
+}
 function parseGroup(text) {
-  const {source,keys}=answerSheet(text)
-  if([...source.matchAll(qStart)].length>10000)throw Error('一次最多核对一万道题，请拆分文件。')
-  const rows=sections(source).flatMap(group=>readSection(group.text,group.defaults))
-  if(rows.length>10000)throw Error('一次最多核对一万道题，请拆分文件。')
+  let split
+  for(const match of text.matchAll(answerHeader))split=match
+  if(!split)return sectionRows(text)
+  const rows=sectionRows(text.slice(0,split.index))
+  const keys=numberedAnswers(text.slice(split.index+split[0].length))
   const numbers=new Set(rows.map(r=>r.number))
-  if(keys.size&&numbers.size===rows.length)for(const row of rows)row.rawAnswer||=keys.get(row.number)||''
+  // 题后的「参考答案」也可能是该题的分点解答。题号对不上时，保留在原题内。
+  const table=split[1]==='答案表'||split[1]==='答案汇总'
+  const local=rows.at(-1)
+  const numberedProse=local?.selfOnly&&(keys.size===1||rows.some(r=>r.rawAnswer))
+  const numericValue=keys.size===1&&/^[0-9０-９]+[:：、][0-9０-９]/.test(text.slice(split.index+split[0].length))
+  if(!table&&(numericValue||numberedProse||[...keys.keys()].some(n=>!numbers.has(n))))return sectionRows(text)
+  if(numbers.size===rows.length)for(const row of rows)row.rawAnswer||=keys.get(row.number)||''
   return rows
 }
 

@@ -20,7 +20,9 @@ function number(x,lo,hi,path,int=true) {
   return x
 }
 function list(x,lo,hi,path) {
-  ensure(Array.isArray(x)&&x.length>=lo&&x.length<=hi,`${path} 需要 ${lo===hi?lo:lo+' 至 '+hi} 项。`)
+  ensure(Array.isArray(x),path+' 需要列表。')
+  if(hi===null)ensure(x.length>=lo,`${path} 至少需要 ${lo} 项。`)
+  else ensure(x.length>=lo&&x.length<=hi,`${path} 需要 ${lo===hi?lo:lo+' 至 '+hi} 项。`)
   return x
 }
 function unique(items,path) {
@@ -60,7 +62,7 @@ export function validateContent(input) {
   ensure(input?.kind==='review.content' && input.version===1,'请选择第 1 版教研内容包 JSON。')
   ensure(!retiredPack(input),'旧版内置题库已移除，请导入自己的学习资料。')
   const workspace=input.workspace===true
-  const chapters=collection(input.chapters,workspace?0:1,50,'章节',(c,p)=>({
+  const chapters=collection(input.chapters,workspace?0:1,null,'章节',(c,p)=>({
     name:str(c.name,p+'名称',80), weight:number(c.weight??1,.2,5,p+'权重',false),
     topics:collection(c.topics,1,workspace?500:80,p+'知识点',(t,k)=>({
       name:str(t.name,k+'名称',80),

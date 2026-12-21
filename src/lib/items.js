@@ -1,4 +1,6 @@
-export const subjective=/^(?:【|\[|（|\()?(?:简答题|论述题|证明题|问答题|辨析题|计算题|分析题|名词解释|材料题|解答题|综合题|主观题|大题)/
+// 分节标题、题首标签和表格题型共享同一组主观题名称。
+export const writtenKinds=/简答题|论述题|证明题|问答题|辨析题|计算题|(?:计算[和与]?|案例|材料|综合)?分析题|名词解释|材料题|解答题|综合题|主观题|大题/
+export const subjective=new RegExp(String.raw`^[【\[(（]?(?:${writtenKinds.source})`)
 export function asType(s) {
   return /填空|blank/i.test(s)?'blank':/判断|是非|boolean/i.test(s)?'boolean':
     /多选|多项选择|multiple/i.test(s)?'multiple':/单选|单项选择|single/i.test(s)?'single':''
