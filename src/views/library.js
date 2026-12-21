@@ -163,7 +163,7 @@ export async function loadDocument(file,paste) {
     step(94,'正在整理原文')
     const reading=localReading(data,kind)
     let error=''
-    if(enabled) {
+    if(enabled&&(kind!=='exercise'||reading.questions.length)) {
       try {
         const include=kind==='exercise'&&$('#use-outline')?.checked
         const config=settings()
@@ -212,6 +212,9 @@ function reviewImport() {
     </div>
     <datalist id="subjects">${names.map(s=>`<option value="${h(s.name)}"></option>`).join('')}</datalist>
     <small id="subject-action" aria-live="polite"></small>
+    ${preview.omitted.length?`<details class="import-source skipped-lines"><summary>已略过 ${preview.omitted.length} 行卷名、考生信息或页码</summary>
+      <p class="small">这些内容保留在原文中。若有误判，可点「编辑原文」，在题号后标注【简答题】等题型。</p>
+      <div class="source-text pre">${h(preview.omitted.join('\n'))}</div></details>`:''}
     ${exercise?questions.length?reviewControls(preview):
       `<div class="parse-empty"><h3>没有识别出原题</h3><p>请检查题号、题干、选项和答案的格式，再编辑原文。模型不会补题。</p>${formatHint()}</div>`:
       `<label class="field"><span>知识点</span><textarea name="topics" rows="3" maxlength="10000" placeholder="用顿号或换行分隔，例如，动量守恒、动能定理" required>${h(topics.join('、'))}</textarea></label><div id="known-topics"></div>`}

@@ -154,6 +154,8 @@
 .original-line summary {color:var(--ink);font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere}
 .original-line ol {padding-left:20px;font-size:14px;color:var(--muted);margin:6px 0}
 .question-fields {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);margin-top:9px;padding-left:28px;gap:12px}
+.question-fields.written-fields {grid-template-columns:minmax(0,1fr)}
+.written-fields label>span {width:8em}
 .question-fields .written-key {grid-column:1 / -1}
 .question-fields .written-key textarea {flex:1;min-width:0;font-size:14px;color:var(--ink)}
 .question-fields label {display:flex;gap:8px;align-items:center;white-space:nowrap;font-size:13px;color:var(--muted)}
@@ -183,7 +185,15 @@
 .review-filter select,.study-picker select,.answer-tool select {flex:1 1 115px;min-width:0;font-size:13px;min-height:37px;padding-block:7px}
 .review-filter select:first-child:not(:only-child) {flex-grow:2}
 .review-filter select:only-child {max-width:225px}
-.original-meta {display:block;color:var(--muted);margin:0 0 5px 28px;font-size:12px}
+.original-meta {display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);margin:0 0 7px 28px;font-size:12px}
+.original-meta>span {min-width:0;overflow-wrap:anywhere}
+.original-meta label {display:flex;align-items:center;gap:7px;white-space:nowrap}
+.original-meta select {max-width:168px;min-height:33px;padding:5px 8px;font-size:13px;color:var(--accent);background-color:var(--soft)}
+.original-meta select:hover {border-color:var(--accent)}
+.skipped-row {margin-left:28px;color:var(--muted);overflow-wrap:anywhere}
+.skipped-row small {display:block;margin-top:4px}
+.skipped-lines p {margin:5px 0 8px}
+.skipped-lines .source-text {overflow-wrap:anywhere}
 .original-line ol,.self-study ol {overflow-wrap:anywhere;line-height:1.7}
 .original-line summary {line-height:1.65}
 .candidate-answer,#suggest-note {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding:8px 12px;background:var(--ice);border-radius:5px;font-size:13px;line-height:1.65}
@@ -201,7 +211,8 @@
 
 @media(max-width:620px) {
   .review-filter select:first-child:not(:only-child) {flex-basis:100%}
-  .original-meta,.warning-text,.reused-answer,.accepted-model,.candidate-answer {margin-left:0}
+  .original-meta,.skipped-row,.warning-text,.reused-answer,.accepted-model,.candidate-answer {margin-left:0}
+  .original-meta select {min-height:38px;max-width:45vw}
   .study-choice {padding:10px}
   .study-choice .check,.flag-issues {font-size:13px}
 

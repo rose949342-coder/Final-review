@@ -53,8 +53,9 @@ export function mergeMaterial(content,draft,templates) {
     if(!topics.length)throw Error('请至少填一个知识点，方便之后查找和解析。')
     for(const name of topics)bind(name)
   }else{
-    const scored=new Set(questions.filter(r=>r.included).map(identity))
-    for(const row of questions) {
+    const kept=questions.filter(row=>!row.excluded)
+    const scored=new Set(kept.filter(r=>r.included).map(identity))
+    for(const row of kept) {
       if(draft.keepCards!==false&&!row.skipStudy&&forStudy(row)&&usableCard(row)) {
         const token=identity(row)
         if(scored.has(token))continue

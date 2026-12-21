@@ -7,7 +7,7 @@ const rules=common+'对 questions 中每个 n 标注一个主要知识点，沿�
 const grouped=rules+'题目已有章节。按考点分组，所有 n 都必须出现且仅出现一次。返回 {"subject":"学科","groups":[{"topic":"考点","ids":[1,2]}]}。'
 const detailed=rules+'章节不明确可留空。返回 {"subject":"学科","labels":[{"n":1,"chapter":"章节","topic":"考点"}]}。'
 const name=(x,max=80)=>typeof x==='string'&&x.length<=max&&!/[\r\n<>]/.test(x)?x.trim():''
-export const untagged=row=>!row.topic?.trim()&&!!row.stem
+export const untagged=row=>!row.excluded&&!row.topic?.trim()&&!!row.stem
 export function readerPrompt(packet) {
   return packet.questions?(packet.questions.every(q=>q.chapter)?grouped:detailed):notes
 }
@@ -35,7 +35,7 @@ export function makePackets(data,kind,reading,limit,outline,missingOnly=false) {
   const capacity=max-JSON.stringify({...base,questions:[]}).length
   let current={...base,questions:[]},left=capacity
   for(const [i,row] of rows.entries()) {
-    if(missingOnly&&!untagged(row))continue
+    if(row.excluded||missingOnly&&!untagged(row))continue
     const item={n:i+1,topic:row.topic||undefined,chapter:row.chapter||undefined}
     const size=capacity-JSON.stringify(item).length-12
     if(size<12)throw Error('单次字数限制不足以传递题干，请在模型设置中调高后重试。')
@@ -104,7 +104,7 @@ export function applyReading(reading,packet,obj,model) {
   let count=0
   for(const [n,label] of accepted) {
     const row=reading.questions[n-1]
-    if(!row||!label)continue
+    if(!row||row.excluded||!label)continue
     if(!row.topic?.trim()) {
       row.topic=row.originalTopic=label.topic
       count++

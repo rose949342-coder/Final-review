@@ -39,7 +39,7 @@ function options(s,q,a) {
   const key=locked&&a.verdict?choiceKey(q,a.verdict.answer):q.answer
   if(q.type==='written')return `${q.options.length?'<ol class="context-options" type="A">'+q.options.map(o=>'<li>'+h(o)+'</li>').join('')+'</ol>':''}
     <label class="field write-answer"><span>我的作答</span>
-      <textarea id="written" maxlength="15000" rows="7" placeholder="写下解题过程、依据和结论。可换行，作答自动保存在本机。" ${locked?'readonly':''}>${h(a?.value[0])}</textarea>
+      <textarea id="written" maxlength="15000" rows="7" placeholder="请在这里输入你的回答。可换行，作答自动保存在本机。" ${locked?'readonly':''}>${h(a?.value[0])}</textarea>
     </label>`
   if(q.type==='blank') return `<label class="field blank"><span>填写答案</span><input id="blank" value="${h(a?.value[0])}" placeholder="在这里输入答案" autocapitalize="off" maxlength="500" autocomplete="off" ${locked?'disabled':''}></label>`
   return `<div class="options">${q.options.map((text,i)=>{

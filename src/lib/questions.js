@@ -2,6 +2,7 @@
 import { normalize } from './study.js'
 import {asType,questionKind,subjective} from './items.js'
 import {kindLabel,questionStarts,sectionLines} from './question-layout.js'
+import {paperLine,promptKind,standardKind,stripPaperHeader,writingPrompt} from './question-recognition.js'
 export {questionKind} from './items.js'
 
 const letters='ABCDEFGHIJ'
@@ -15,6 +16,7 @@ export const getYear=s=>Number(String(s).match(/(?:^|[^\d])((?:19|20|21)\d{2})(?
 
 export function answerFor(row,raw=row.rawAnswer) {
   const value=trim(raw), clean=normalize(value)
+  if(row.excluded)throw Error('已标为非题目')
   if(row.problem)throw Error(row.problem)
   if(row.selfOnly||subjective.test(row.type||''))throw Error('主观题需单独作答')
   if(!row.stem||row.stem.length>15000)throw Error('题干为空或过长')
@@ -52,7 +54,7 @@ export function answerFor(row,raw=row.rawAnswer) {
   return {type,answer,options}
 }
 
-function tableQuestions(rows) {
+function tableQuestions(rows,omitted) {
   const heading=rows[0].map(labelKey)
   const col=(...names)=>heading.findIndex(k=>names.includes(k))
   const stem=col('题干','题目','问题','stem','question')
@@ -63,15 +65,21 @@ function tableQuestions(rows) {
     const value=(...names)=>trim(row[col(...names)])
     const options=[...letters].map(l=>value(l.toLowerCase(),'选项'+l.toLowerCase(),'option'+l.toLowerCase()))
     while(options.length&&!options.at(-1))options.pop()
-    const type=value('题型','type'),selfOnly=subjective.test(type)
+    const name=trim(row[stem])
+    const type=standardKind(value('题型','type'))||(!options.length&&writingPrompt(name)?'简答题':'')
+    if(!type&&!options.length&&!value('答案','正确答案','参考答案','answer')&&paperLine(name)){
+      omitted.push(name)
+      return null
+    }
+    const selfOnly=subjective.test(type)
     const number=normalize(value('题号','原题号','number'))
     const missing=options.some(o=>!o)||options.length===1
     const problem=selfOnly?'主观题需单独作答':missing?'选项编号不连续，请核对原文':''
-    return {number:/^\d{1,5}$/.test(number)?Number(number):n+1,stem:trim(row[stem]),type,options,selfOnly,problem,
+    return {number:/^\d{1,5}$/.test(number)?Number(number):n+1,stem:name,type,options,selfOnly,problem,
       chapter:short(value('章节','单元','chapter')),topic:short(value('知识点','考点','知识点名称','topic','知识点id','topicid')),
       subject:short(value('学科','科目','课程','subject')),year:getYear(value('年份','year')),difficulty:difficulty(value('难度','difficulty')),
       rawAnswer:value('答案','正确答案','参考答案','answer'),explanation:value('解析','详解','explanation').slice(0,15000)}
-  })
+  }).filter(Boolean)
 }
 
 const label=/【(?:知识点|考点|章节|单元|年份|难度|题型)[：:][^】\n]+】/gu
@@ -85,14 +93,14 @@ export function questionKey(row) {
   return JSON.stringify([row.stem.trim(),options.map(o=>o.trim())])
 }
 export function canSuggest(row) {
-  if(row.problem||row.note||row.selfOnly||row.rawAnswer.trim()||!row.stem||row.stem.length>3000)return false
+  if(row.excluded||row.problem||row.note||row.selfOnly||row.rawAnswer.trim()||!row.stem||row.stem.length>3000)return false
   if(new Set(row.options.map(normalize)).size!==row.options.length||row.options.some(o=>!o.trim()||o.length>3000))return false
   const type=questionKind(row)
   if(['boolean','blank'].includes(type))return !row.options.length||type==='boolean'&&row.options.length===2
   return ['single','multiple','choice'].includes(type)&&row.options.length>=2&&row.options.length<=10&&row.options.every(Boolean)
 }
 export function forStudy(row) {
-  return !!(row.stem&&row.stem.length<=15000&&!row.included&&!row.stem.includes('〔嵌入对象〕')&&
+  return !!(!row.excluded&&row.stem&&row.stem.length<=15000&&!row.included&&!row.stem.includes('〔嵌入对象〕')&&
     (row.selfOnly||!row.problem&&!row.rawAnswer.trim())&&row.options.length<=10&&row.options.every(o=>o&&o.length<=3000&&!o.includes('〔嵌入对象〕')))
 }
 export function fallbackTopic(row) {
@@ -142,7 +150,7 @@ function plainQuestion(text,number,defaults,key) {
   let body=trim(text)
   const fields={...defaults,...metadata(body)}
   body=body.replace(label,'').replace(meta,'\n').replace(/^[\s；;]+/,'')
-  const type=body.match(kindLabel)?.[1]||fields.题型||''
+  let type=standardKind(body.match(kindLabel)?.[1]||fields.题型||'')
   body=body.replace(kindLabel,'').replace(/^(?:题干|题目|问题)\s*[:：]/,'')
   const exp=body.match(expMarker)
   const explanation=exp?body.slice(exp.index+exp[0].length).trim().slice(0,15000):''
@@ -150,9 +158,18 @@ function plainQuestion(text,number,defaults,key) {
   const ans=body.match(ansMarker)
   const rawAnswer=ans?trim(body.slice(ans.index+ans[0].length)).replace(/[\s；;]+$/,''):key||''
   if(ans)body=body.slice(0,ans.index)
+  if(!type)type=promptKind(body)
+  // “A、B”可能只是题干里的并列名词。保留真正单独标号的选项。
+  if(!type&&/[AＡ]、\s*[BＢ]/.test(body)&&!/(?:[AＡ][.．:：)）]|[\s。？?][BＢ][.．、:：)）])/.test(body)&&!/[＿_]{2,}/.test(body))type='简答题'
+  const shape=splitOptions(body,type,rawAnswer)
+  return {number,...shape,type,rawAnswer,explanation,chapter:(fields.章节||fields.单元||'').replace(/\s+/g,' '),
+    topic:fields.知识点||fields.考点||'',difficulty:difficulty(fields.难度),year:getYear(fields.年份)}
+}
+
+function splitOptions(body,type,rawAnswer) {
   const selfOnly=subjective.test(type||body)
   const knownChoice=['multiple','single'].includes(asType(type))
-  let marks=selfOnly?[]:[...body.matchAll(optMarker)]
+  let marks=selfOnly||asType(type)==='blank'?[]:[...body.matchAll(optMarker)]
   if(!selfOnly&&marks.length<2&&!/填空|判断|blank|boolean/i.test(type)) {
     // 复制 PDF 时，选项之间的空格可能消失。只接纳从 A 连续编号的紧排选项。
     const compact=[...body.matchAll(/([A-JＡ-Ｊ])[.．、:：)）][ \t]*/g)]
@@ -179,8 +196,41 @@ function plainQuestion(text,number,defaults,key) {
   if(body.includes('〔嵌入对象〕'))problem='含无法读取的嵌入对象，请对照原文件'
   const options=marks.map((m,i)=>body.slice(m.index+m[0].length,marks[i+1]?.index).trim())
   const stem=body.slice(0,marks[0]?.index).trim()
-  return {number,stem,options,type,rawAnswer,explanation,problem,note,selfOnly,chapter:(fields.章节||fields.单元||'').replace(/\s+/g,' '),
-    topic:fields.知识点||fields.考点||'',difficulty:difficulty(fields.难度),year:getYear(fields.年份)}
+  return {stem,options,problem,note,selfOnly,...(marks.length?{originalBody:body.trim()}:{})}
+}
+
+export const correctionKinds={written:'简答题',single:'单选题',multiple:'多选题',blank:'填空题',boolean:'判断题',skip:'非题目'}
+export function correctQuestion(row,mode) {
+  if(mode!=='auto'&&!Object.hasOwn(correctionKinds,mode))return
+  // 只保留核对阶段所需的原始结构。还原时不覆盖用户填写的知识点、答案或年份。
+  const {stem,options,type,problem,note,selfOnly}=row
+  const original=row.detected??={stem,options,type,problem,note,selfOnly}
+  if(row.reused||row.confirmedModel)row.rawAnswer=''
+  delete row.reused
+  delete row.skipStudy
+  row.suggestion=row.confirmedModel=''
+  row.dismissed=false
+  row.mode=mode
+  row.excluded=mode==='skip'
+  Object.assign(row,original)
+  if(mode!=='auto'&&!row.excluded) {
+    row.type=correctionKinds[mode]
+    const body=row.originalBody||original.stem
+    if(mode==='single'||mode==='multiple') {
+      if(!original.options.length)Object.assign(row,splitOptions(body,row.type,row.rawAnswer))
+      else row.selfOnly=false
+      if(row.problem==='主观题需单独作答')row.problem=''
+    }else {
+      // 还原误拆的分项。表格的各选项独占一列，按原列名保留在正文中。
+      row.stem=row.originalBody||[body,...original.options.map((s,i)=>s?letters[i]+'. '+s:'')].filter(Boolean).join('\n')
+      row.options=[]
+      row.selfOnly=mode==='written'
+      row.problem=row.selfOnly?'主观题需单独作答':''
+      row.note=''
+    }
+  }
+  try{answerFor(row);row.issue=''}catch(e){row.issue=e.message}
+  row.included=!row.issue
 }
 
 export function numberedAnswers(tail) {
@@ -195,6 +245,7 @@ export function numberedAnswers(tail) {
 }
 export function applyAnswerKey(questions,text) {
   const keys=numberedAnswers(text.replace(/^(?:参考答案|答案表|答案)\s*[:：]?/,'').trim())
+  questions=questions.filter(q=>!q.excluded)
   const counts=new Map()
   for(const q of questions)counts.set(q.number,(counts.get(q.number)||0)+1)
   let added=0
@@ -243,7 +294,16 @@ function readSection(source,section) {
   if(!starts.length) {
     const prose=subjective.test(section.题型||'')
     const text=source.replace(/^(?:学科|科目|课程)\s*[:：][^\n]+\n?/gm,'').trim()
-    if(text&&(prose||kindLabel.test(text)||/[＿_]{2,}/.test(text)||['blank','boolean'].includes(asType(section.题型||''))))return [plainQuestion(text,1,section)]
+    const written=prose||writingPrompt(text)
+    if(text&&written&&!ansMarker.test(text)) {
+      const parts=[]
+      for(const line of text.split('\n')) {
+        if(!parts.length||writingPrompt(line)&&/[。？！?!]$/.test(parts.at(-1).trimEnd()))parts.push(line)
+        else parts[parts.length-1]+='\n'+line
+      }
+      return parts.map((part,i)=>plainQuestion(part,i+1,section))
+    }
+    if(text&&(written||kindLabel.test(text)||/[＿_]{2,}/.test(text)||['blank','boolean'].includes(asType(section.题型||''))))return [plainQuestion(text,1,section)]
     return text.split(/\n\s*\n(?=[^\n])/).filter(s=>ansMarker.test(s)||s.search(optMarker)>=0).map((s,i)=>plainQuestion(s,i+1,section))
   }
   let defaults={...section,...metadata(source.slice(0,starts[0].index))}
@@ -255,20 +315,26 @@ function readSection(source,section) {
     return row
   })
 }
-export function parseQuestions(data) {
-  const rows=readQuestions(data)
+export function parseQuestions(data,omitted=[]) {
+  const rows=readQuestions(data,omitted)
   for(const row of rows) {
+    // 无选项、无填空标记、未附答案的普通文本题，默认提供自由作答框。
+    if(!row.type&&!row.rawAnswer&&!row.problem&&!questionKind(row)&&!row.options.length&&row.stem) {
+      row.type='简答题'
+      row.selfOnly=true
+      row.problem='主观题需单独作答'
+    }
     const options=row.options.map(o=>normalize(o).trim())
     if(options.length!==new Set(options).size)row.note='原文有重复选项，请对照原件核对后再计分'
   }
   return rows
 }
-function readQuestions(data) {
+function readQuestions(data,omitted) {
   if(data.rows) {
-    const table=tableQuestions(data.rows)
+    const table=tableQuestions(data.rows,omitted)
     if(table)return table
   }
-  const text=data.pages.join('\n')
+  const text=data.pages.join('\n').split('\n').map(line=>stripPaperHeader(line,omitted)).join('\n')
   // 文末答案只应用于题号唯一的范围。每章各带答案表时不截断后续章节。
   const groups=splitAnswerSections(text)
   const rows=groups.flatMap(parseGroup)
@@ -324,12 +390,13 @@ export function parseTopics(text) {
 }
 
 export function localReading(data,kind) {
-  const questions=kind==='exercise'?parseQuestions(data):[]
+  const omitted=[]
+  const questions=kind==='exercise'?parseQuestions(data,omitted):[]
   const source=data.pages.join('\n')
   const named=short(source.match(/(?:^|\n)[ \t]*(?:学科|所属学科|科目|课程名称|课程)\s*[:：]\s*([^\n,，;；]+)/)?.[1]||questions[0]?.subject)
   const courseTitle=[source.split('\n',1)[0],data.name].map(s=>s?.trim().match(/^(?:\d+[.．、]\s*)?《([^》\n]{2,32})》|^([\u4e00-\u9fff]{2,16}学)(?:[（(].{0,24}[）)])?(?:练习题|习题集|讲义|题库|试卷|复习资料)/)).find(Boolean)
   const matches=[...source.matchAll(/(?:^|\n|【)[ \t]*(?:知识点|考点|重点|考试重点|本节内容|主题)\s*[：:]\s*([^\n】]+)/g)]
   const topics=kind==='exercise'?[]:parseTopics(matches.map(m=>m[1]).join('、')).slice(0,80)
   const date=source.slice(0,180).match(/(?:年份[：:]\s*\d{4}|\d{4}\s*年)/)
-  return {subject:(named||courseTitle?.[1]||courseTitle?.[2]||'').slice(0,50),topics,questions,year:getYear(data.name)||getYear(date?.[0])}
+  return {omitted,subject:(named||courseTitle?.[1]||courseTitle?.[2]||'').slice(0,50),topics,questions,year:getYear(data.name)||getYear(date?.[0])}
 }

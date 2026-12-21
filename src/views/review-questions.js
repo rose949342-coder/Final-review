@@ -1,6 +1,6 @@
 import {modelNotice,usableCard} from '../lib/items.js'
 import {h,icon,selectOptions} from '../lib/ui.js'
-import {answerFor,canSuggest,forStudy,fallbackTopic,applyAnswerKey,questionKey} from '../lib/questions.js'
+import {answerFor,canSuggest,forStudy,fallbackTopic,applyAnswerKey,questionKey,correctQuestion,correctionKinds,questionKind} from '../lib/questions.js'
 import {answerBatches,candidates,adoptSuggestion,matchingAnswers} from '../lib/answers.js'
 import {suggestAnswers,readingBatches,recognize} from '../lib/tutor.js'
 import {untagged} from '../lib/reading.js'
@@ -13,8 +13,8 @@ export function answerIssue(row) {
   try {answerFor(row);return ''}catch(e){return e.message}
 }
 const retained=q=>forStudy(q)&&usableCard(q)
-const problem=q=>!!(q.note||q.issue&&!retained(q))
-const filters={any:()=>true,suggested:q=>!!q.suggestion,selected:q=>q.included,study:retained,problem,untagged}
+const problem=q=>!q.excluded&&!!(q.note||q.issue&&!retained(q))
+const filters={any:()=>true,ignored:q=>q.excluded,suggested:q=>!!q.suggestion,selected:q=>q.included,study:retained,problem,untagged}
 const scopeOptions=[['sample','先试 20 道'],['choice','全部选择和判断'],['all','全部可补题目']]
 function tagControls(preview,config) {
   if(!preview.readerBinding||!ready(config))return ''
@@ -35,7 +35,8 @@ function tagPlan(preview,config) {
 function updateTags(preview) {
   const box=$('.tag-retry')
   const missing=preview.questions.filter(untagged).length
-  $('#tag-summary').textContent=`已标注 ${preview.questions.length-missing} / ${preview.questions.length} 道题的知识点。`
+  const total=preview.questions.filter(q=>!q.excluded).length
+  $('#tag-summary').textContent=`已标注 ${total-missing} / ${total} 道题的知识点。`
   if(!box||preview.sending)return
   const config=settings()
   const budget=$('#tag-budget')
@@ -97,8 +98,8 @@ async function retryTags(preview) {
   }
 }
 
-function answerTool(rows,config) {
-  if(!ready(config)||!rows.some(canSuggest))return ''
+function answerTool(config) {
+  if(!ready(config))return ''
   return `<details class="key-sheet answer-tool"><summary>用模型获取参考答案</summary>
     <p>仅把所选范围里缺少答案的选择、判断和填空原题发送到 ${h(new URL(config.endpoint).host)}。已有答案和本轮待确认的题会跳过，重题只请求一次，主观题及题面异常的题不发送。</p>
     <div class="actions"><select id="suggest-scope" aria-label="获取参考答案范围">${selectOptions(scopeOptions,'sample')}</select>
@@ -115,42 +116,60 @@ export function reviewControls(preview) {
   preview.modelBinding=config.binding
   preview.keepCards=true
   const chapters=[...new Set(rows.map(q=>q.chapter).filter(Boolean))]
-  const types=[...new Set(rows.map(q=>q.type).filter(Boolean))]
-  const warnings=rows.filter(problem).length
+  // 自动识别结果固定在本轮导入的初始状态，手填答案时筛选器不会来回跳动。
+  for(const row of rows)row.autoKind=automaticKind(row)
+  const types=reviewTypes(rows)
   return `<div class="line-title"><h3>核对原题</h3><span id="check-summary" role="status"></span></div>
-    <p class="small"><span id="tag-summary"></span>点击题干展开选项。已有答案的客观题在本机判分。题干和选项相同的原题只收录一次。</p>
+    <p class="small"><span id="tag-summary"></span>需要文字作答可改为「简答题」，卷名等内容选「非题目」。</p>
     ${tagControls(preview,config)}
     <div class="study-choice" hidden>
       <label class="check"><input type="checkbox" id="keep-cards" ${preview.keepCards?'checked':''}>保留未附答案的题和主观题，可自测、练习和组卷</label>
       <small id="card-summary"></small><small>${modelNotice}提交判分时才发送作答，主观题会附上已有的参考答案。</small>
     </div>
-    ${warnings?`<button class="flag-issues" type="button" data-review="issues">${icon('CircleAlert',15)}${warnings} 道题的选项或原文需要核对，点击查看</button>`:''}
+    <button class="flag-issues" type="button" data-review="issues" hidden>${icon('CircleAlert',15)}<span></span></button>
     ${past?'<button type="button" class="link" data-review="reuse" hidden></button>':''}
-    ${answerTool(rows,config)}
-    ${rows.some(q=>!q.rawAnswer)?`<details class="key-sheet"><summary>按题号批量补答案</summary>
+    ${answerTool(config)}
+    <details class="key-sheet bulk-key"><summary>按题号批量补答案</summary>
       <label class="field"><span>粘贴参考答案</span><textarea rows="3" maxlength="120000" id="answer-sheet" placeholder="1.A  2.BC  3.正确  4.填写答案"></textarea></label>
       <p class="small">按当前章节和题型筛选范围的原题号匹配。已有答案、重复题号和无法判分的题目会跳过。</p>
-      <div class="actions"><button class="btn soft sm" data-act="apply-key" type="button">补齐空白答案</button><small role="status" id="key-status"></small></div></details>`:''}
+      <div class="actions"><button class="btn soft sm" data-act="apply-key" type="button">补齐空白答案</button><small role="status" id="key-status"></small></div></details>
     <div class="bulk-topic"><input aria-label="统一知识点" list="topic-suggestions" maxlength="80" id="fill-topic" placeholder="为未标注的题目填写知识点"><button type="button" class="btn plain sm" data-act="fill-topics">填入空白项</button></div>
     <div class="review-filter" id="review-filters">
       ${chapters.length>1?`<select id="review-section" aria-label="筛选原题章节">${selectOptions([['','全部章节'],...chapters.map(s=>[s,s])],'')}</select>`:''}
-      ${types.length>1?`<select id="review-kind" aria-label="筛选原题题型">${selectOptions([['','全部题型'],...types.map(s=>[s,s])],'')}</select>`:''}
-      <select id="review-mode" aria-label="核对状态">${selectOptions([['any','全部原题'],['selected','已核对答案'],['suggested','待确认建议'],['study','未附答案或主观题'],['untagged','知识点待标注'],['problem','需核对']],'any')}</select>
+      <select id="review-kind" aria-label="筛选原题题型" ${types.length<=1?'hidden':''}>${typeOptions(types)}</select>
+      <select id="review-mode" aria-label="核对状态">${selectOptions([['any','全部原题'],['selected','已核对答案'],['suggested','待确认建议'],['study','未附答案或主观题'],['untagged','知识点待标注'],['problem','需核对'],['ignored','已忽略']],'any')}</select>
     </div>
     <div id="suggest-note" hidden></div><div id="check-rows"></div>`
 }
+function automaticKind(row) {
+  const kind=questionKind(row)
+  if(row.type&&/[\u3400-\u9fff]/.test(row.type))return row.type
+  if(kind==='self')return '简答题'
+  if(!row.issue)return correctionKinds[answerFor(row).type]
+  if(kind==='choice')return '选择题'
+  return correctionKinds[kind]||'待核对'
+}
+const kindName=row=>correctionKinds[row.mode]||row.autoKind
+const reviewTypes=rows=>[...new Set(rows.map(kindName))]
+const typeOptions=types=>selectOptions([['','全部题型'],...types.map(s=>[s,s])],'')
+function kindPicker(q) {
+  const choices=[['auto','自动 · '+q.autoKind],...Object.entries(correctionKinds)]
+  return `<div class="original-meta"><span>${h(q.chapter)}</span>
+    <label>题型<select name="question-mode" aria-label="第 ${q.number} 题题型">${selectOptions(choices,q.mode||'auto')}</select></label>
+  </div>`
+}
 function reviewQuestion(q,i) {
-  const meta=[q.chapter,q.type].filter(Boolean).join(' · ')
-  return `<div class="import-question" data-i="${i}">
-    ${meta?`<small class="original-meta">${h(meta)}</small>`:''}
+  const head=`<div class="import-question${q.excluded?' excluded':''}" data-i="${i}">${kindPicker(q)}`
+  if(q.excluded)return `${head}<div class="skipped-row"><span>${q.number}. ${h(q.stem)}</span><small>已忽略，重新选择题型即可恢复。</small></div></div>`
+  return `${head}
     <div class="original-line"><input type="checkbox" aria-label="导入第 ${q.number} 题" name="included" ${q.included?'checked':''} ${q.issue?'disabled':''}>
     <details ${q.suggestion?'open':''}><summary>${q.number}. ${h(q.stem||'未读到题干')}</summary>
     ${q.options.length?`<ol type="A">${q.options.map(s=>`<li>${h(s)}</li>`).join('')}</ol>`:''}
     ${q.explanation?`<p class="small pre">${h(q.explanation)}</p>`:''}
     </details></div>
-    <div class="question-fields">
-      <label>知识点<input name="topic" list="topic-suggestions" maxlength="80" placeholder="${h(fallbackTopic(q))}" value="${h(q.topic)}"></label>
-      ${q.selfOnly?`<label class="written-key">参考答案<textarea name="answer" maxlength="15000" rows="2" placeholder="可留空">${h(q.rawAnswer)}</textarea></label>`:
+    <div class="question-fields${q.selfOnly?' written-fields':''}">
+      <label><span>知识点</span><input name="topic" list="topic-suggestions" maxlength="80" placeholder="${h(fallbackTopic(q))}" value="${h(q.topic)}"></label>
+      ${q.selfOnly?`<label class="written-key"><span>参考答案（选填）</span><textarea name="answer" maxlength="15000" rows="2" placeholder="可留空，练习时自行作答">${h(q.rawAnswer)}</textarea></label>`:
         q.problem?'':`<label>答案<input name="answer" maxlength="10000" placeholder="待补充" value="${h(q.rawAnswer)}"></label>`}
     </div>
     ${q.note?`<small class="warning-text">${h(q.note)}</small>`:''}
@@ -163,14 +182,15 @@ function reviewQuestion(q,i) {
 }
 function sectionMatches(q) {
   const section=$('#review-section')?.value,type=$('#review-kind')?.value
-  return (!section||q.chapter===section)&&(!type||q.type===type)
+  return (!section||q.chapter===section)&&(!type||kindName(q)===type)
 }
 function filtered(preview) {
   const section=$('#review-section')?.value,type=$('#review-kind')?.value
   const include=filters[$('#review-mode').value]
-  return preview.questions.flatMap((q,i)=>(!section||q.chapter===section)&&(!type||q.type===type)&&include(q)?[i]:[])
+  return preview.questions.flatMap((q,i)=>(!section||q.chapter===section)&&(!type||kindName(q)===type)&&include(q)?[i]:[])
 }
 function showIssue(row,box,keep) {
+  if(row.excluded)return
   const msg=box.querySelector('.error-text')
   msg.hidden=!row.issue||!!row.suggestion
   const card=retained(row)
@@ -180,10 +200,16 @@ function showIssue(row,box,keep) {
     boxInput.checked=!!keep&&!row.skipStudy
   }
   msg.classList.toggle('self-text',card)
-  msg.textContent=card?(row.selfOnly?'主观题':'未附答案')+(keep&&!row.skipStudy?(row.rawAnswer.trim()?' · 模型参照原文按得分点评分':' · 作答后由模型判分'):' · 暂不导入'):row.issue?(row.note||row.issue)+'，此题暂不导入。':''
+  msg.textContent=card?(row.selfOnly?'文字作答':'未附答案')+(keep&&!row.skipStudy?(row.rawAnswer.trim()?' · 模型参照原文按得分点评分':' · 作答后由模型判分'):' · 暂不导入'):row.issue?(row.note||row.issue)+'，此题暂不导入。':''
 }
 function updateSummary(preview) {
-  const rows=preview.questions
+  const rows=preview.questions.filter(q=>!q.excluded)
+  const ignored=preview.questions.length-rows.length
+  const warnings=rows.filter(problem).length
+  const flag=$('[data-review=issues]')
+  flag.hidden=!warnings
+  flag.querySelector('span').textContent=warnings+' 道题的选项或原文需要核对，点击查看'
+  $('.bulk-key').hidden=!rows.some(q=>!q.rawAnswer)&&!$('#answer-sheet').value
   const count=rows.filter(q=>q.included).length
   const scored=new Set(rows.filter(q=>q.included).map(questionKey))
   const available=rows.filter(retained)
@@ -193,7 +219,7 @@ function updateSummary(preview) {
   const selected=count+(preview.keepCards?extras.length:0)
   const unique=scored.size+(preview.keepCards?cards:0)
   const pending=rows.filter(q=>q.suggestion).length
-  $('#check-summary').textContent=`选中 ${selected} / ${rows.length} 道原题`+(selected>unique?'，去重后 '+unique+' 道':'')+(pending?'，'+pending+' 道建议待确认':'')
+  $('#check-summary').textContent=`选中 ${selected} / ${rows.length} 道原题`+(selected>unique?'，去重后 '+unique+' 道':'')+(pending?'，'+pending+' 道建议待确认':'')+(ignored?'，已忽略 '+ignored+' 项':'')
   updateTags(preview)
   const reuse=$('[data-review=reuse]')
   if(reuse) {
@@ -208,7 +234,10 @@ function updateSummary(preview) {
   tool.hidden=!pending
   const shown=$('#check-rows').querySelectorAll('.candidate-answer').length
   tool.innerHTML=`<div class="actions">${pending} 道建议尚未采用。<button type="button" class="link" data-review="pending">只看待确认</button>${shown?`<button type="button" class="btn soft sm" data-review="adopt-visible">采用本页 ${shown} 道建议</button>`:''}</div>`
-  if($('#suggest-scope')&&!preview.sending)updateEstimate(preview)
+  if($('#suggest-scope')&&!preview.sending) {
+    $('.answer-tool').hidden=!pending&&!rows.some(canSuggest)&&!$('#suggest-status').textContent
+    updateEstimate(preview)
+  }
 }
 export function showRows(preview) {
   const ids=filtered(preview)
@@ -305,6 +334,22 @@ export function attachReview(form,preview) {
     showRows(preview)
   })
 }
+function changeType(preview,box,mode) {
+  const i=+box.dataset.i
+  const row=preview.questions[i]
+  correctQuestion(row,mode)
+  const types=reviewTypes(preview.questions)
+  const picker=$('#review-kind')
+  const prior=picker.value
+  picker.innerHTML=typeOptions(types)
+  picker.hidden=types.length<=1
+  if(prior===kindName(row)&&!picker.hidden)picker.value=prior
+  if(!filters[$('#review-mode').value](row))$('#review-mode').value='any'
+  const index=filtered(preview).indexOf(i)
+  if(index>=0)preview.page=Math.floor(index/pageSize)
+  showRows(preview)
+  $('#check-rows [data-i="'+i+'"] [name=question-mode]')?.focus({preventScroll:true})
+}
 export function updateReview(preview,el) {
   if(el.id==='keep-cards'){preview.keepCards=el.checked;showRows(preview);return}
   if(el.closest('.review-filter'))return applyFilter(preview)
@@ -315,6 +360,7 @@ export function updateReview(preview,el) {
   const box=el.closest('.import-question')
   if(!box)return
   const row=preview.questions[+box.dataset.i]
+  if(el.name==='question-mode')return changeType(preview,box,el.value)
   if(el.name==='topic'){row.topic=el.value;row.customTopic=true;updateTags(preview)}
   if(el.name==='included') {
     if(retained(row))row.skipStudy=!el.checked
@@ -354,7 +400,7 @@ export function handleReview(preview,act) {
   if(act==='fill-topics') {
     const value=$('#fill-topic').value.trim()
     if(!value)return $('#fill-topic').focus()
-    for(const q of preview.questions)if(!q.topic.trim()){q.topic=value;q.customTopic=true}
+    for(const q of preview.questions)if(!q.excluded&&!q.topic.trim()){q.topic=value;q.customTopic=true}
     showRows(preview)
   }
 }
